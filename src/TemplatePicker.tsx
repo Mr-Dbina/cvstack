@@ -11,7 +11,7 @@ const TEMPLATES = [
     note: 'One column, the safest choice for online applications',
     cv: sampleCv('classic'),
   },
-  { id: 'sidebar', name: 'Sidebar', note: 'Contact details and skills in a side column', cv: sampleCv('sidebar') },
+  { id: 'sidebar', name: 'Sidebar', note: 'Photo, contact details and skills in a side column', cv: sampleCv('sidebar') },
   {
     id: 'centered',
     name: 'Centered',

@@ -1,4 +1,4 @@
-import { Document, Font, Link, Page, pdf, Text, View } from '@react-pdf/renderer';
+import { Document, Font, Image, Link, Page, pdf, Text, View } from '@react-pdf/renderer';
 import { Fragment, type ReactNode } from 'react';
 import { fontFaces, fontStack } from '../cv/fonts';
 import type { Cv } from '../cv/schema';
@@ -286,6 +286,9 @@ function CvDocument({ cv }: { cv: Cv }) {
             {main.map((section, index) => sectionView(section, false, index === 0))}
           </View>
           <View style={{ width: m.sideWidth, paddingHorizontal: m.sidePadding }}>
+            {cv.photo ? (
+              <Image src={cv.photo} style={{ width: m.photo, height: m.photo, marginBottom: m.sectionGap }} />
+            ) : null}
             {contacts.length ? (
               <View>
                 {heading('Contact')}

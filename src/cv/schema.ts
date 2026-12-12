@@ -51,6 +51,8 @@ export const cvSchema = z.object({
   title: text,
   templateId: z.enum(['classic', 'sidebar', 'centered']),
   paperSize: z.enum(['A4', 'LETTER']),
+  /** Cropped square. Only Sidebar shows it, the other templates keep it. */
+  photo: z.string().startsWith('data:image/jpeg;base64,').optional(),
   data: cvDataSchema,
   theme: themeSchema,
   updatedAt: z.iso.datetime(),

@@ -6,6 +6,7 @@ import { unsupportedCharacters } from '../cv/sections';
 import { SaveNotice } from '../SaveNotice';
 import { Preview } from '../templates/Preview';
 import { CvForm } from './CvForm';
+import { PhotoField } from './PhotoField';
 import { StylePanel } from './StylePanel';
 
 let fontsRegistered = false;
@@ -131,6 +132,9 @@ export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
       <main className="workspace">
         <div className="controls">
           <div hidden={tab === 'style'}>
+            {cv.templateId === 'sidebar' && (
+              <PhotoField photo={cv.photo} onChange={(photo) => update({ ...cv, photo })} />
+            )}
             <CvForm data={cv.data} onChange={(data) => update({ ...cv, data })} />
           </div>
           <div hidden={tab !== 'style'}>

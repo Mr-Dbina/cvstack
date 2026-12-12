@@ -1,6 +1,6 @@
 // Run with KEEP_PDF=<folder> to keep the files for visual inspection.
 import { writeFileSync } from 'node:fs';
-import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sampleCv } from '../cv/sample';
@@ -114,6 +114,36 @@ it.each(FONT_NAMES)('renders accents and the peso sign in %s', async (font) => {
   const name = 'José Peña ₱500 Łódź';
   const { text } = await read({ ...cv, theme: { ...cv.theme, font }, data: { ...cv.data, fullName: name } }, `font-${font}`);
   expect(text).toContain(name);
+});
+
+describe('photo', () => {
+  const photo =
+    'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==';
+  const contactTop = async (cv: Cv) => {
+    const { blob } = await renderPdf(cv);
+    const doc = await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: VerbosityLevel.ERRORS }).promise;
+    const page = await doc.getPage(1);
+    const item = (await page.getTextContent()).items.find((candidate) => 'str' in candidate && candidate.str === 'Contact');
+    const { fnArray } = await page.getOperatorList();
+    return { top: item && 'transform' in item ? (item.transform[5] as number) : NaN, hasImage: fnArray.includes(OPS.paintImageXObject) };
+  };
+
+  it('sits above the contacts in the sidebar and leaves no gap when removed', async () => {
+    const cv = sampleCv('sidebar');
+    const without = await contactTop({ ...cv, photo: undefined });
+    const withPhoto = await contactTop({ ...cv, photo });
+    expect(without.hasImage).toBe(false);
+    expect(withPhoto.hasImage).toBe(true);
+    expect(without.top - withPhoto.top).toBeCloseTo(142 + 16, 0);
+    expect(renderToStaticMarkup(<Preview cv={{ ...cv, photo }} />)).toContain('alt="Photo of Mariel Santos"');
+    expect(renderToStaticMarkup(<Preview cv={cv} />)).not.toContain('<img');
+  });
+
+  it.each(['classic', 'centered'] as const)('is hidden in %s', async (templateId) => {
+    const cv = { ...sampleCv(templateId), photo };
+    expect((await contactTop(cv)).hasImage).toBe(false);
+    expect(renderToStaticMarkup(<Preview cv={cv} />)).not.toContain('<img');
+  });
 });
 
 describe('centered template', () => {

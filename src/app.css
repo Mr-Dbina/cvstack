@@ -533,6 +533,52 @@ ul.template-options {
   flex: 1;
 }
 
+.photo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.photo-field img {
+  border-radius: 10px;
+}
+
+.crop-dialog {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #171c28;
+  color: inherit;
+}
+
+.crop-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.crop-dialog h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.crop-dialog canvas {
+  display: block;
+  width: min(100%, 40dvh);
+  margin: 12px auto;
+  border-radius: 10px;
+  cursor: move;
+  touch-action: none;
+}
+
+.crop-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .page-count {
   min-height: 24px;
   margin-top: 12px;

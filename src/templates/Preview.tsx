@@ -230,6 +230,13 @@ export const Preview = memo(function Preview({ cv }: { cv: Cv }) {
             >
               {/* Its own layer, so a wide border does not squeeze the text. */}
               <div style={{ position: 'absolute', inset: '0 0 0 auto', borderRight: border }} />
+              {cv.photo && (
+                <img
+                  src={cv.photo}
+                  alt={data.fullName.trim() ? `Photo of ${data.fullName.trim()}` : 'Profile photo'}
+                  style={{ display: 'block', width: pt(m.photo), height: pt(m.photo), marginBottom: pt(m.sectionGap) }}
+                />
+              )}
               {contacts.length > 0 && (
                 <section>
                   {heading('Contact')}

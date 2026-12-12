@@ -45,7 +45,7 @@ Status: Steps 1 and 2 done (Intake, Global Header, Doc 1 PRD). Docs 2 to 5 are w
 | A9 | Assumption | Google OAuth is the only sign-in method in v1; email magic link is deferred because it needs an email provider | 1, 2 | Users without Google accounts cannot sync |
 | A10 | Assumption | English only in v1; about 500 users at launch | 1 | i18n rework; quota pressure on Groq |
 | A11 | Constraint | Personal data (name, phone, address, email) is sent to Groq during the interview. A consent notice appears before the first AI chat (PH Data Privacy Act, RA 10173) | 1 | Legal and trust risk |
-| A12 | Assumption | Profile photo max 2 MB, JPEG/PNG/WebP, stored in R2 | 1, 2 | Storage and upload errors |
+| A12 | Assumption | Profile photo max 10 MB, JPEG/PNG/WebP, stored in R2 | 1, 2 | Storage and upload errors |
 
 ### G.3 Glossary
 
@@ -209,7 +209,7 @@ Let anyone go from nothing to a styled, ATS-readable PDF CV in under 10 minutes 
 
 **US-6 (P0):** As a user of the Sidebar template, I want to upload a photo, so that it appears on my CV.
 - **Acceptance criteria:**
-  - [ ] Given I upload a JPEG, PNG, or WebP up to 2 MB, when it finishes, then I can crop it and it shows in the preview
+  - [ ] Given I upload a JPEG, PNG, or WebP up to 10 MB, when it finishes, then I can crop it and it shows in the preview
   - [ ] Given I remove the photo, then the layout adjusts without a gap
 - **Edge cases:**
   - File too large or wrong type: inline error with the limit stated
@@ -274,7 +274,7 @@ Let anyone go from nothing to a styled, ATS-readable PDF CV in under 10 minutes 
 | FR-4 | The system shall run a scripted interview driven by a required-fields checklist, and use Groq to extract answers into CV JSON validated against the schema | P0 | US-4 |
 | FR-5 | The system shall show a consent notice about sending personal data to an AI provider before the first interview | P0 | US-4 |
 | FR-6 | The system shall provide a form editor for every CV field with add, reorder, and delete for list entries | P0 | US-5 |
-| FR-7 | The system shall accept, crop, and store a profile photo (max 2 MB; JPEG, PNG, WebP) | P0 | US-6 |
+| FR-7 | The system shall accept, crop, and store a profile photo (max 10 MB; JPEG, PNG, WebP) | P0 | US-6 |
 | FR-8 | The system shall expose theme tokens (font family from a curated list of 8, font size scale, text, heading, accent, box background, border color, border width, border style) with live preview and reset | P0 | US-7 |
 | FR-9 | The system shall warn when text and background contrast is below 4.5:1 | P0 | US-7 |
 | FR-10 | The system shall export CV to a PDF with selectable text, A4 or Letter | P0 | US-8 |

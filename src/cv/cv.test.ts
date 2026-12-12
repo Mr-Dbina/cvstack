@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cropSquare, dragCrop, photoError } from './photo';
 import { cvSchema, DEFAULT_THEMES, duplicateCv, emptyCv, hexColor, switchTemplate } from './schema';
 import { sampleCv } from './sample';
 import { getCenteredSections, getContacts, getSections, linkName, safeHref, setLinkUrl, unsupportedCharacters } from './sections';
@@ -132,7 +133,7 @@ describe('centered sections', () => {
 });
 
 it('keeps typed content when switching through all templates', () => {
-  const cv = sampleCv('classic');
+  const cv = { ...sampleCv('classic'), photo: 'data:image/jpeg;base64,AAAA' };
   const back = (['sidebar', 'centered', 'classic'] as const).reduce(switchTemplate, cv);
   expect(back).toEqual(cv);
   expect(cvSchema.safeParse(switchTemplate(cv, 'centered')).success).toBe(true);
@@ -142,6 +143,35 @@ it('finds characters the PDF cannot print', () => {
   const { data } = emptyCv('classic');
   expect(unsupportedCharacters({ ...data, summary: 'Peña “₱500” – a\tb\nc' })).toEqual([]);
   expect(unsupportedCharacters({ ...data, summary: '🚀 a → b 🚀', headline: '漢' })).toEqual(['漢', '🚀', '→']);
+});
+
+describe('photo', () => {
+  const limit = 10 * 1024 * 1024;
+
+  it.each(['image/jpeg', 'image/png', 'image/webp'])('accepts %s up to 10 MB', (type) => {
+    expect(photoError({ type, size: limit })).toBeNull();
+    expect(photoError({ type, size: limit + 1 })).toMatch(/too large.*10 MB/);
+  });
+
+  it.each(['image/gif', 'image/svg+xml', 'application/pdf', ''])('rejects type %j', (type) => {
+    expect(photoError({ type, size: 1 })).toMatch(/file type.*10 MB/);
+  });
+
+  it('crops a square and keeps it inside the image', () => {
+    const image = { width: 400, height: 200 };
+    const centered = { zoom: 1, x: 0.5, y: 0.5 };
+    expect(cropSquare(image, centered)).toEqual({ left: 100, top: 0, side: 200 });
+    expect(cropSquare(image, { zoom: 2, x: 1, y: 1 })).toEqual({ left: 300, top: 100, side: 100 });
+    // Dragging right shows more of the left side. There is no room to move up or down.
+    expect(dragCrop(image, centered, 0.25, 0.25)).toEqual({ zoom: 1, x: 0.25, y: 0.5 });
+    expect(dragCrop(image, centered, -9, 0).x).toBe(1);
+  });
+
+  it('only stores embedded JPEG photos', () => {
+    const cv = emptyCv('sidebar');
+    expect(cvSchema.safeParse({ ...cv, photo: 'https://example.com/me.jpg' }).success).toBe(false);
+    expect(cvSchema.safeParse({ ...cv, photo: undefined }).success).toBe(true);
+  });
 });
 
 describe('contrast', () => {
