@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import logo from '../assets/cvstack-logo.png';
 import type { Cv } from '../cv/schema';
 import { unsupportedCharacters } from '../cv/sections';
 import { saveCv } from '../cv/storage';
@@ -81,7 +82,10 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
   return (
     <div className="editor" data-tab={tab}>
       <header className="topbar">
-        <h1 className="brand">CV Stack</h1>
+        <h1 className="brand">
+          <img src={logo} alt="" width={64} height={64} />
+          CV Stack
+        </h1>
         <p className="status" role="status">
           {saved ? 'Saved on this device' : 'Not saved'}
         </p>

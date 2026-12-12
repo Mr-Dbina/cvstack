@@ -7,6 +7,8 @@ export interface Entry {
   dates: string;
   lines: string[];
   href?: string;
+  organization?: string;
+  location?: string;
 }
 
 export type Section = { key: string; title: string; side: boolean } & (
@@ -83,6 +85,8 @@ export function getSections(data: CvData): Section[] {
           id: item.id,
           title: item.role.trim(),
           subtitle: join([item.company, item.location], ', '),
+          organization: item.company.trim(),
+          location: item.location.trim(),
           dates: join([item.start, item.end], ' – '),
           lines: toLines(item.description),
         })),
@@ -98,6 +102,8 @@ export function getSections(data: CvData): Section[] {
           id: item.id,
           title: item.degree.trim(),
           subtitle: join([item.school, item.location], ', '),
+          organization: item.school.trim(),
+          location: item.location.trim(),
           dates: join([item.start, item.end], ' – '),
           lines: toLines(item.description),
         })),
@@ -149,3 +155,77 @@ export function getSections(data: CvData): Section[] {
     return section.entries.length > 0;
   });
 }
+
+export interface CenteredEntry {
+  id: string;
+  /** Left and right text of each line above the description. */
+  rows: [left: string, right: string][];
+  href?: string;
+  lines: string[];
+}
+
+export type CenteredSection = { key: string; title: string } & (
+  | { kind: 'text'; lines: string[] }
+  | { kind: 'entries'; bullets: boolean; entries: CenteredEntry[] }
+  | { kind: 'labels'; rows: { label: string; text: string }[] }
+);
+
+function centeredEntry({ id, title, subtitle, dates, lines, href, organization, location = '' }: Entry): CenteredEntry {
+  const first = organization || title;
+  const second = organization ? title : organization === undefined ? subtitle : '';
+  const rows: CenteredEntry['rows'] =
+    second || location
+      ? [
+          [first, location],
+          [second, dates],
+        ]
+      : [[first, dates]];
+  return { id, rows, href, lines };
+}
+
+/** The sections in the order and grouping of the Centered template. */
+export function getCenteredSections(data: CvData): CenteredSection[] {
+  const sections = getSections(data);
+  const entriesOf = (key: string) =>
+    sections.flatMap((section) => (section.key === key && section.kind === 'entries' ? section.entries : []));
+  const skills = sections.flatMap((section) => (section.kind === 'list' ? section.items : []));
+  const groups = skills.map((skill) => /^([^:]+):\s+(.+)$/.exec(skill));
+
+  const result: CenteredSection[] = [
+    {
+      key: 'summary',
+      title: 'Profile',
+      kind: 'text',
+      lines: sections.flatMap((section) => (section.kind === 'text' ? section.lines : [])),
+    },
+    { key: 'education', title: 'Education', kind: 'entries', bullets: false, entries: entriesOf('education').map(centeredEntry) },
+    { key: 'experience', title: 'Work Experience', kind: 'entries', bullets: true, entries: entriesOf('experience').map(centeredEntry) },
+    { key: 'projects', title: 'Projects', kind: 'entries', bullets: true, entries: entriesOf('projects').map(centeredEntry) },
+    {
+      key: 'additional',
+      title: 'Additional',
+      kind: 'labels',
+      rows: [
+        { label: 'Skills', text: join(skills.filter((_, index) => !groups[index]), ', ') },
+        ...groups.flatMap((group) => (group ? [{ label: group[1]!, text: group[2]! }] : [])),
+        {
+          label: 'Certifications',
+          text: join(
+            entriesOf('certifications').map((item) => join([item.title, item.subtitle, item.dates], ', ')),
+            '; ',
+          ),
+        },
+      ].filter((row) => row.text),
+    },
+  ];
+
+  return result.filter((section) => {
+    if (section.kind === 'text') return section.lines.length > 0;
+    if (section.kind === 'labels') return section.rows.length > 0;
+    return section.entries.length > 0;
+  });
+}
+
+/** The address leads the contact line of the Centered template. */
+export const getCenteredContacts = (data: CvData) =>
+  getContacts(data).sort((a, b) => Number(b.key === 'address') - Number(a.key === 'address'));

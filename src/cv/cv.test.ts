@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cvSchema, DEFAULT_THEMES, emptyCv, hexColor, switchTemplate } from './schema';
 import { sampleCv } from './sample';
-import { getContacts, getSections, safeHref, unsupportedCharacters } from './sections';
+import { getCenteredSections, getContacts, getSections, safeHref, unsupportedCharacters } from './sections';
 import { loadCv, saveCv } from './storage';
 import { contrastRatio, contrastWarnings } from './style';
 
@@ -71,6 +71,48 @@ describe('sections', () => {
   });
 });
 
+describe('centered sections', () => {
+  const { data } = sampleCv('centered');
+  const job = data.experience[0]!;
+  const firstEntry = (patch: Partial<typeof job>) => {
+    const section = getCenteredSections({ ...emptyCv('centered').data, experience: [{ ...job, ...patch }] })[0]!;
+    return section.kind === 'entries' ? section.entries[0]!.rows : null;
+  };
+
+  it('puts the place beside the employer and the dates beside the role', () => {
+    const dates = 'January 2026 – April 2026';
+    expect(firstEntry({})).toEqual([
+      ['Bayview Print Shop', 'Legazpi City'],
+      ['Web Development Intern', dates],
+    ]);
+    expect(firstEntry({ company: '', location: '' })).toEqual([['Web Development Intern', dates]]);
+    expect(firstEntry({ company: '' })).toEqual([
+      ['Web Development Intern', 'Legazpi City'],
+      ['', dates],
+    ]);
+  });
+
+  it('gives skills typed as "Group: items" their own labelled row', () => {
+    const skills = ['React', 'Tools: Git, Figma', 'PHP'].map((name, i) => ({ id: `${i}`, name }));
+    expect(getCenteredSections({ ...emptyCv('centered').data, skills })).toMatchObject([
+      {
+        title: 'Additional',
+        rows: [
+          { label: 'Skills', text: 'React, PHP' },
+          { label: 'Tools', text: 'Git, Figma' },
+        ],
+      },
+    ]);
+  });
+});
+
+it('keeps typed content when switching through all templates', () => {
+  const cv = sampleCv('classic');
+  const back = (['sidebar', 'centered', 'classic'] as const).reduce(switchTemplate, cv);
+  expect(back).toEqual(cv);
+  expect(cvSchema.safeParse(switchTemplate(cv, 'centered')).success).toBe(true);
+});
+
 it('finds characters the PDF cannot print', () => {
   const { data } = emptyCv('classic');
   expect(unsupportedCharacters({ ...data, summary: 'Peña “₱500” – a\tb\nc' })).toEqual([]);
@@ -87,6 +129,7 @@ describe('contrast', () => {
   it('defaults pass, and a dark box is reported', () => {
     expect(contrastWarnings(DEFAULT_THEMES.classic)).toEqual([]);
     expect(contrastWarnings(DEFAULT_THEMES.sidebar)).toEqual([]);
+    expect(contrastWarnings(DEFAULT_THEMES.centered)).toEqual([]);
     expect(contrastWarnings({ ...DEFAULT_THEMES.classic, boxBackground: '#14181F' })).toHaveLength(3);
   });
 });

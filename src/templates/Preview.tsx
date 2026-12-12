@@ -1,7 +1,16 @@
-import { memo, type CSSProperties } from 'react';
+import { Fragment, memo, type CSSProperties } from 'react';
 import { fontStack } from '../cv/fonts';
 import type { Cv } from '../cv/schema';
-import { getContacts, getSections, type Entry, type Section } from '../cv/sections';
+import {
+  getCenteredContacts,
+  getCenteredSections,
+  getContacts,
+  getSections,
+  type CenteredEntry,
+  type CenteredSection,
+  type Entry,
+  type Section,
+} from '../cv/sections';
 import { cvMetrics } from '../cv/style';
 
 /** One PDF point, scaled so the paper fills its container. --pt is set in app.css. */
@@ -14,6 +23,94 @@ function MaybeLink({ href, children }: { href?: string; children: string }) {
     </a>
   ) : (
     children
+  );
+}
+
+function CenteredBody({ cv }: { cv: Cv }) {
+  const { theme, data } = cv;
+  const { margin, centered: m } = cvMetrics(cv);
+  const contacts = getCenteredContacts(data);
+  const caps = { fontWeight: 700, textTransform: 'uppercase' } as const;
+
+  const entryView = (entry: CenteredEntry, bullets: boolean, gap: number) => (
+    <div key={entry.id} style={{ marginTop: pt(gap) }}>
+      {entry.rows.map(([left, right], index) => (
+        <div key={index} style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <p
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingRight: pt(12),
+              ...(index === 0 ? { ...caps, color: theme.heading } : { color: theme.accent }),
+            }}
+          >
+            {index === 0 ? left : <MaybeLink href={entry.href}>{left}</MaybeLink>}
+          </p>
+          {right && <p style={{ maxWidth: pt(m.rightWidth), textAlign: 'right' }}>{right}</p>}
+        </div>
+      ))}
+      {entry.lines.map((line, index) =>
+        bullets ? (
+          <div key={index} style={{ display: 'flex' }}>
+            <span style={{ flex: `0 0 ${pt(m.bulletIndent)}` }}>•</span>
+            <p style={{ flex: 1, minWidth: 0 }}>{line}</p>
+          </div>
+        ) : (
+          <p key={index} style={{ marginLeft: pt(m.detailIndent) }}>
+            {line}
+          </p>
+        ),
+      )}
+    </div>
+  );
+
+  const sectionView = (section: CenteredSection) => (
+    <section key={section.key} style={{ marginTop: pt(m.sectionGap) }}>
+      <h3
+        style={{
+          ...caps,
+          fontSize: pt(m.heading),
+          color: theme.heading,
+          borderBottom: `${pt(theme.borderWidth)} ${theme.borderStyle} ${theme.borderColor}`,
+          paddingBottom: pt(1),
+          marginBottom: pt(5),
+        }}
+      >
+        {section.title}
+      </h3>
+      {section.kind === 'entries' &&
+        section.entries.map((entry, index) => entryView(entry, section.bullets, index === 0 ? 0 : m.entryGap))}
+      {section.kind === 'text' && section.lines.map((line, index) => <p key={index}>{line}</p>)}
+      {section.kind === 'labels' &&
+        section.rows.map(({ label, text }, index) => (
+          <p key={index}>
+            <strong>{label}:</strong> {text}
+          </p>
+        ))}
+    </section>
+  );
+
+  const boxed = theme.boxBackground.toUpperCase() !== '#FFFFFF';
+  return (
+    <div style={{ padding: pt(margin), fontSize: pt(m.body), lineHeight: m.lineHeight }}>
+      <header style={{ background: theme.boxBackground, padding: boxed ? pt(14) : 0, textAlign: 'center' }}>
+        {data.fullName.trim() && (
+          <h2 style={{ ...caps, fontSize: pt(m.name), color: theme.heading }}>{data.fullName.trim()}</h2>
+        )}
+        {data.headline.trim() && <p style={{ color: theme.accent }}>{data.headline.trim()}</p>}
+        {contacts.length > 0 && (
+          <p>
+            {contacts.map((contact, index) => (
+              <Fragment key={contact.key}>
+                {index > 0 && ' | '}
+                <MaybeLink href={contact.href}>{contact.text}</MaybeLink>
+              </Fragment>
+            ))}
+          </p>
+        )}
+      </header>
+      {getCenteredSections(data).map(sectionView)}
+    </div>
   );
 }
 
@@ -108,7 +205,9 @@ export const Preview = memo(function Preview({ cv }: { cv: Cv }) {
   return (
     <div className="paper-fit" style={{ '--paper-width': m.paper.width } as CSSProperties}>
       <article className="paper" aria-label="CV preview" style={paper}>
-        {sidebar ? (
+        {cv.templateId === 'centered' ? (
+          <CenteredBody cv={cv} />
+        ) : sidebar ? (
           <div style={{ display: 'flex', flexDirection: 'row-reverse', minHeight: 'inherit' }}>
             <div
               style={{

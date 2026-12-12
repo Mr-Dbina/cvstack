@@ -68,6 +68,7 @@ export function StylePanel({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => voi
           >
             <option value="classic">Classic</option>
             <option value="sidebar">Sidebar</option>
+            <option value="centered">Centered</option>
           </select>
         </div>
       </section>

@@ -22,6 +22,17 @@ export function cvMetrics({ theme, paperSize }: Pick<Cv, 'theme' | 'paperSize'>)
     entryTitle: size(10.5),
     body: size(10),
     small: size(9.5),
+    centered: {
+      lineHeight: 1.2,
+      name: size(16),
+      heading: size(11),
+      body: size(10.5),
+      sectionGap: 13,
+      entryGap: 11,
+      bulletIndent: 14,
+      detailIndent: 36,
+      rightWidth: 200,
+    },
   };
 }
 

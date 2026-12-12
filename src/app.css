@@ -55,8 +55,18 @@ fieldset {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 18px;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The file has wide transparent margins. These pull them in, so the visible mark is 28 by 30px. */
+.brand img {
+  flex: none;
+  margin: -17px -18px;
 }
 
 /* Controls */
@@ -245,7 +255,7 @@ input[type='color'] {
 
 .template-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 24px;
 }
 
@@ -426,7 +436,15 @@ input[type='color'] {
 /* Keeps the top bar on one line on 360px phones. */
 @media (max-width: 639.98px) {
   .topbar .button {
-    padding: 0 12px;
+    padding: 0 10px;
+  }
+
+  .topbar .button svg {
+    display: none;
+  }
+
+  .topbar select {
+    padding: 8px;
   }
 }
 

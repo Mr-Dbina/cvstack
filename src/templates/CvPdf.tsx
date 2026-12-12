@@ -1,8 +1,17 @@
 import { Document, Font, Link, Page, pdf, Text, View } from '@react-pdf/renderer';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { fontFaces, fontStack } from '../cv/fonts';
 import type { Cv } from '../cv/schema';
-import { getContacts, getSections, type Entry, type Section } from '../cv/sections';
+import {
+  getCenteredContacts,
+  getCenteredSections,
+  getContacts,
+  getSections,
+  type CenteredEntry,
+  type CenteredSection,
+  type Entry,
+  type Section,
+} from '../cv/sections';
 import { cvMetrics } from '../cv/style';
 
 const LONG_WORD = 24;
@@ -34,6 +43,119 @@ function MaybeLink({ href, color, children }: { href?: string; color: string; ch
   );
 }
 
+function CenteredBody({ cv, canKeepTogether }: { cv: Cv; canKeepTogether: (entry: { lines: string[] }) => boolean }) {
+  const { theme, data } = cv;
+  const { margin, centered: m } = cvMetrics(cv);
+  const contacts = getCenteredContacts(data);
+  const caps = { fontWeight: 700, textTransform: 'uppercase' } as const;
+
+  const heading = (title: string) => (
+    <View
+      minPresenceAhead={40}
+      style={{
+        borderBottomWidth: theme.borderWidth,
+        borderBottomColor: theme.borderColor,
+        borderBottomStyle: theme.borderStyle,
+        paddingBottom: 1,
+        marginBottom: 5,
+      }}
+    >
+      <Text style={{ ...caps, fontSize: m.heading, lineHeight: m.lineHeight, color: theme.heading }}>{title}</Text>
+    </View>
+  );
+
+  const entryView = (entry: CenteredEntry, bullets: boolean, gap: number) => (
+    <View key={entry.id} wrap={!canKeepTogether(entry)} style={{ marginTop: gap }}>
+      <View wrap={false}>
+        {entry.rows.map(([left, right], index) => (
+          <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              {index === 0 ? (
+                <Text style={{ ...caps, color: theme.heading }}>{left}</Text>
+              ) : (
+                <Text style={{ color: theme.accent }}>
+                  <MaybeLink href={entry.href} color={theme.accent}>
+                    {left}
+                  </MaybeLink>
+                </Text>
+              )}
+            </View>
+            {right ? <Text style={{ maxWidth: m.rightWidth, textAlign: 'right' }}>{right}</Text> : null}
+          </View>
+        ))}
+      </View>
+      {entry.lines.map((line, index) =>
+        bullets ? (
+          <View key={index} style={{ flexDirection: 'row' }}>
+            <Text style={{ width: m.bulletIndent }}>•</Text>
+            <Text style={{ flex: 1 }}>{line}</Text>
+          </View>
+        ) : (
+          <Text key={index} style={{ marginLeft: m.detailIndent }}>
+            {line}
+          </Text>
+        ),
+      )}
+    </View>
+  );
+
+  const sectionView = (section: CenteredSection) => {
+    if (section.kind === 'entries') {
+      const [head, ...rest] = section.entries;
+      return (
+        <View key={section.key} style={{ marginTop: m.sectionGap }}>
+          {/* Keeps a heading on the same page as its first entry. */}
+          <View wrap={!canKeepTogether(head!)}>
+            {heading(section.title)}
+            {entryView(head!, section.bullets, 0)}
+          </View>
+          {rest.map((entry) => entryView(entry, section.bullets, m.entryGap))}
+        </View>
+      );
+    }
+    return (
+      <View key={section.key} style={{ marginTop: m.sectionGap }}>
+        {heading(section.title)}
+        {section.kind === 'text'
+          ? section.lines.map((line, index) => <Text key={index}>{line}</Text>)
+          : section.rows.map(({ label, text }, index) => (
+              <Text key={index}>
+                <Text style={{ fontWeight: 700 }}>{label}:</Text> {text}
+              </Text>
+            ))}
+      </View>
+    );
+  };
+
+  const boxed = theme.boxBackground.toUpperCase() !== '#FFFFFF';
+  return (
+    <View style={{ paddingHorizontal: margin, fontSize: m.body, lineHeight: m.lineHeight }}>
+      <View style={{ backgroundColor: theme.boxBackground, padding: boxed ? 14 : 0, textAlign: 'center' }}>
+        {data.fullName.trim() ? (
+          // react-pdf does not scale an inherited lineHeight to a new fontSize, so each size sets its own.
+          <Text style={{ ...caps, fontSize: m.name, lineHeight: m.lineHeight, color: theme.heading }}>
+            {data.fullName.trim()}
+          </Text>
+        ) : null}
+        {data.headline.trim() ? <Text style={{ color: theme.accent }}>{data.headline.trim()}</Text> : null}
+        {contacts.length ? (
+          <Text>
+            {contacts.map((contact, index) => (
+              <Fragment key={contact.key}>
+                {index > 0 ? ' | ' : ''}
+                <MaybeLink href={contact.href} color={theme.text}>
+                  {contact.text}
+                </MaybeLink>
+              </Fragment>
+            ))}
+          </Text>
+        ) : null}
+      </View>
+      {getCenteredSections(data).map(sectionView)}
+    </View>
+  );
+}
+
 function CvDocument({ cv }: { cv: Cv }) {
   const { theme, data } = cv;
   const m = cvMetrics(cv);
@@ -60,7 +182,7 @@ function CvDocument({ cv }: { cv: Cv }) {
     );
 
   // An unbreakable block taller than the page would be cut off, so long entries may split.
-  const canKeepTogether = (entry: Entry, side: boolean) =>
+  const canKeepTogether = (entry: Pick<Entry, 'lines'>, side: boolean) =>
     entry.lines.reduce((total, line) => total + Math.ceil((line.length * theme.scale) / (side ? 25 : 55)), 0) < 25;
 
   const entryView = (entry: Entry, side: boolean, gap: number) => (
@@ -181,6 +303,8 @@ function CvDocument({ cv }: { cv: Cv }) {
         </View>
       </>
     );
+  } else if (cv.templateId === 'centered') {
+    body = <CenteredBody cv={cv} canKeepTogether={(entry) => canKeepTogether(entry, false)} />;
   } else {
     const boxed = theme.boxBackground.toUpperCase() !== '#FFFFFF';
     body = (
