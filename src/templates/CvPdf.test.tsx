@@ -10,7 +10,7 @@ import { Preview } from './Preview';
 
 const LONG_EMAIL = 'maria.cristina.santos-delacruz.2026@students.example-university.edu.ph';
 
-function longCv(templateId: Cv['templateId']): Cv {
+function longCv(templateId: Cv['templateId'], jobs: number): Cv {
   const cv = sampleCv(templateId);
   const job = cv.data.experience[0]!;
   return {
@@ -18,7 +18,7 @@ function longCv(templateId: Cv['templateId']): Cv {
     data: {
       ...cv.data,
       email: LONG_EMAIL,
-      experience: Array.from({ length: 9 }, (_, i) => ({
+      experience: Array.from({ length: jobs }, (_, i) => ({
         ...job,
         id: `x${i}`,
         role: `Role${i}`,
@@ -29,7 +29,7 @@ function longCv(templateId: Cv['templateId']): Cv {
 }
 
 async function read(cv: Cv, name: string) {
-  const { blob, pageCount } = await renderPdf(cv);
+  const { blob, pageCount, fit } = await renderPdf(cv);
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (process.env.KEEP_PDF) writeFileSync(`${process.env.KEEP_PDF}/${name}.pdf`, bytes);
   const doc = await getDocument({ data: bytes, verbosity: VerbosityLevel.ERRORS }).promise;
@@ -40,7 +40,7 @@ async function read(cv: Cv, name: string) {
     pages.push(items.map((item) => ('str' in item ? item.str + (item.hasEOL ? ' ' : '') : '')).join(''));
   }
   const [, , width, height] = (await doc.getPage(1)).view;
-  return { pages, text: pages.join(' ').replace(/\s+/g, ' '), width, height };
+  return { pages, text: pages.join(' ').replace(/\s+/g, ' '), width, height, fit };
 }
 
 beforeAll(() => registerPdfFonts((url) => process.cwd() + url));
@@ -56,20 +56,31 @@ describe.each([
   },
 ] as const)('$templateId PDF', ({ templateId, order }) => {
   it('has selectable text in reading order', async () => {
-    const { pages, text } = await read(sampleCv(templateId), `${templateId}-sample`);
+    const { pages, text, fit } = await read(sampleCv(templateId), `${templateId}-sample`);
     expect(pages).toHaveLength(1);
+    expect(fit).toBe(1);
     const positions = order.map((word) => text.indexOf(word));
     expect(positions).not.toContain(-1);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(text).toContain('mariel.santos@example.com');
   });
 
-  it('keeps entries whole across pages', async () => {
-    const { pages, text } = await read(longCv(templateId), `${templateId}-long`);
+  it.each(['A4', 'LETTER'] as const)('shrinks the text to fit one %s page', async (paperSize) => {
+    const cv = { ...longCv(templateId, 6), paperSize };
+    const { pages, text, fit } = await read(cv, `${templateId}-fitted-${paperSize}`);
+    expect(pages).toHaveLength(1);
+    expect(fit).toBeLessThan(1);
+    expect(fit).toBeGreaterThan(0.7);
+    for (let i = 0; i < 6; i++) expect(text).toContain(`LAST${i}`);
+  });
+
+  it('keeps entries whole across pages when the smallest text is still too long', async () => {
+    const { pages, text, fit } = await read(longCv(templateId, 25), `${templateId}-long`);
     expect(pages.length).toBeGreaterThan(1);
-    for (let i = 0; i < 9; i++) {
-      const page = pages.find((content) => content.includes(`Role${i}`));
-      expect(page).toContain(`FIRST${i}`);
+    expect(fit).toBe(0.7);
+    for (let i = 0; i < 25; i++) {
+      const page = pages.find((content) => content.includes(`FIRST${i} `));
+      expect(page).toContain(`Role${i}`);
       expect(page).toContain(`LAST${i}`);
     }
     expect(text.replaceAll(' ', '')).toContain(LONG_EMAIL);
@@ -77,7 +88,7 @@ describe.each([
 
   it('splits an entry taller than a page without losing text', async () => {
     const cv = sampleCv(templateId);
-    const words = Array.from({ length: 1500 }, (_, i) => `w${i}`);
+    const words = Array.from({ length: 4000 }, (_, i) => `w${i}`);
     cv.data.experience[0]!.description = words.join(' ');
     const { pages, text } = await read(cv, `${templateId}-tall`);
     expect(pages.length).toBeGreaterThan(1);

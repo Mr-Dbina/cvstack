@@ -345,8 +345,34 @@ function CvDocument({ cv }: { cv: Cv }) {
   );
 }
 
-export async function renderPdf(cv: Cv) {
-  const blob = await pdf(<CvDocument cv={cv} />).toBlob();
+/** Body text is about 7pt here. Smaller is too hard to read. */
+const MIN_SCALE = 0.7;
+
+async function renderAt(cv: Cv, scale: number) {
+  const blob = await pdf(<CvDocument cv={{ ...cv, theme: { ...cv.theme, scale } }} />).toBlob();
   const pageCount = (await blob.text()).match(/\/Type \/Page\b/g)?.length ?? 0;
-  return { blob, pageCount };
+  return { blob, pageCount, fit: scale / cv.theme.scale };
+}
+
+/** Shrinks the text until the CV fits one page, but never below MIN_SCALE. `fit` is the reduction, 1 for none. */
+export async function renderPdf(cv: Cv) {
+  let high = cv.theme.scale;
+  const full = await renderAt(cv, high);
+  if (full.pageCount <= 1) return full;
+
+  let low = MIN_SCALE;
+  let best = await renderAt(cv, low);
+  if (best.pageCount > 1) return best;
+
+  while (high - low > 0.01) {
+    const middle = (low + high) / 2;
+    const result = await renderAt(cv, middle);
+    if (result.pageCount > 1) {
+      high = middle;
+    } else {
+      low = middle;
+      best = result;
+    }
+  }
+  return best;
 }

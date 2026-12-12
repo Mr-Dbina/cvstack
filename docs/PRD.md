@@ -229,7 +229,7 @@ Let anyone go from nothing to a styled, ATS-readable PDF CV in under 10 minutes 
   - [ ] Given a CV, when I tap Export, then a PDF at A4 or Letter size (my choice) downloads with selectable text
   - [ ] Given the PDF, then it matches the preview (fonts, colors, borders)
 - **Edge cases:**
-  - Content longer than one page: breaks between entries, never mid-line; shows a page count
+  - Content longer than one page: all text shrinks until it fits, down to about 7pt. If it is still too long, the app warns the user and the PDF breaks between entries, never mid-line
 
 **US-9 (P0):** As a user, I want to rename, duplicate, and delete CVs, so that I can keep versions per job.
 - **Acceptance criteria:**

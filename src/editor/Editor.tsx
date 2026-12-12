@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import logo from '../assets/cvstack-logo.png';
 import type { Cv } from '../cv/schema';
 import { unsupportedCharacters } from '../cv/sections';
@@ -38,7 +38,10 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('edit');
   const [saved, setSaved] = useState(true);
   const [pageCount, setPageCount] = useState<number | null>(null);
+  const [fit, setFit] = useState(1);
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
+  // The preview uses the PDF's fitted size. The saved CV keeps the chosen one.
+  const fittedCv = useMemo(() => ({ ...cv, theme: { ...cv.theme, scale: cv.theme.scale * fit } }), [cv, fit]);
   const unsupported = unsupportedCharacters(cv.data);
 
   const save = () => {
@@ -54,11 +57,10 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
   useEffect(() => {
     let stale = false;
     const timer = setTimeout(async () => {
-      const count = await renderPdf(cv).then(
-        (result) => result.pageCount,
-        () => null,
-      );
-      if (!stale) setPageCount(count);
+      const result = await renderPdf(cv).catch(() => null);
+      if (stale) return;
+      setPageCount(result?.pageCount ?? null);
+      if (result) setFit(result.fit);
     }, 800);
     return () => {
       stale = true;
@@ -142,9 +144,12 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
           </div>
         </div>
         <div className="preview">
-          <Preview cv={cv} />
+          <Preview cv={fittedCv} />
           <p className="page-count" role="status">
-            {pageCount !== null && `${pageCount} ${pageCount === 1 ? 'page' : 'pages'} in the PDF`}
+            {pageCount !== null &&
+              (pageCount > 1
+                ? `Too long for one page, even at the smallest text size. Shorten some entries. The PDF has ${pageCount} pages.`
+                : `1 page in the PDF${fit < 1 ? `, text reduced to ${Math.round(fit * 100)}% to fit` : ''}`)}
           </p>
         </div>
       </main>
