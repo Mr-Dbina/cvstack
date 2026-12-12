@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useId, useRef, type HTMLInputAutoCompleteAttribute } from 'react';
 import { flushSync } from 'react-dom';
 import type { CvData } from '../cv/schema';
+import { setLinkUrl } from '../cv/sections';
 
 interface FieldProps {
   label: string;
@@ -51,8 +52,8 @@ const LISTS: ListSpec[] = [
     title: 'Links',
     noun: 'link',
     fields: [
+      { name: 'url', label: 'Link', hint: 'Paste your link and the name fills itself in' },
       { name: 'label', label: 'Name' },
-      { name: 'url', label: 'Address' },
     ],
   },
   {
@@ -138,6 +139,11 @@ function ListEditor({ spec, items, onChange }: { spec: ListSpec; items: Item[]; 
     );
   };
 
+  const edit = (item: Item, name: string, value: string): Item =>
+    spec.key === 'links' && name === 'url'
+      ? setLinkUrl(item as Item & CvData['links'][number], value)
+      : { ...item, [name]: value };
+
   return (
     <section className="form-section">
       <h2>{spec.title}</h2>
@@ -154,7 +160,7 @@ function ListEditor({ spec, items, onChange }: { spec: ListSpec; items: Item[]; 
                     {...field}
                     value={item[name] ?? ''}
                     onChange={(value) =>
-                      onChange(items.map((other) => (other.id === item.id ? { ...other, [name]: value } : other)))
+                      onChange(items.map((other) => (other.id === item.id ? edit(other, name, value) : other)))
                     }
                   />
                 ))}

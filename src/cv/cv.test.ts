@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cvSchema, DEFAULT_THEMES, emptyCv, hexColor, switchTemplate } from './schema';
 import { sampleCv } from './sample';
-import { getCenteredSections, getContacts, getSections, safeHref, unsupportedCharacters } from './sections';
+import { getCenteredSections, getContacts, getSections, linkName, safeHref, setLinkUrl, unsupportedCharacters } from './sections';
 import { loadCv, saveCv } from './storage';
 import { contrastRatio, contrastWarnings } from './style';
 
@@ -47,6 +47,30 @@ describe('links', () => {
     expect(safeHref('linkedin.com/in/me')).toBe('https://linkedin.com/in/me');
     expect(safeHref('http://example.com')).toBe('http://example.com/');
     expect(safeHref('mailto:a@example.com')).toBe('mailto:a@example.com');
+  });
+
+  it.each([
+    ['https://www.facebook.com/finixh9999/', 'Facebook'],
+    ['m.facebook.com/someone', 'Facebook'],
+    ['linkedin.com/in/me', 'LinkedIn'],
+    ['HTTPS://GitHub.com/me', 'GitHub'],
+    ['https://youtu.be/abc', 'YouTube'],
+    ['https://notfacebook.com/me', 'Website'],
+    ['https://facebook.com.example.com', 'Website'],
+    ['mariel.example.com', 'Website'],
+    ['facebook', ''],
+    ['javascript:alert("facebook.com")', ''],
+    ['mailto:me@facebook.com', ''],
+    ['', ''],
+  ])('names %j as %j', (url, name) => expect(linkName(url)).toBe(name));
+
+  it('fills the link name until the user types their own', () => {
+    const blank = { id: '1', label: '', url: '' };
+    const facebook = setLinkUrl(blank, 'https://www.facebook.com/me');
+    expect(facebook).toEqual({ id: '1', label: 'Facebook', url: 'https://www.facebook.com/me' });
+    expect(setLinkUrl(facebook, 'github.com/me').label).toBe('GitHub');
+    expect(setLinkUrl(facebook, '').label).toBe('');
+    expect(setLinkUrl({ ...facebook, label: 'My page' }, 'github.com/me').label).toBe('My page');
   });
 
   it('keeps an unsafe link as plain text', () => {
