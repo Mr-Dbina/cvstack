@@ -1,0 +1,513 @@
+:root {
+  color-scheme: dark;
+  --background: #0b0f19;
+  --surface: rgb(255 255 255 / 0.06);
+  --surface-strong: rgb(255 255 255 / 0.1);
+  --line: rgb(255 255 255 / 0.12);
+  --control-line: rgb(255 255 255 / 0.4);
+  --text: #e6eaf2;
+  --muted: #9aa4b8;
+  --highlight: #22d3ee;
+  --error: #f87171;
+  font: 400 16px/1.5 'CV Inter', 'CV Inter Ext', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.brand {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Controls */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.button,
+.icon-button,
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.button {
+  padding: 0 20px;
+  white-space: nowrap;
+}
+
+.button:hover,
+.icon-button:hover,
+.tabs button:hover {
+  background-color: var(--surface-strong);
+}
+
+.button svg,
+.icon-button svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+/* Starts darker than the brand #2F7BFF, which gives white text only 3.9:1. */
+.button.primary {
+  border-color: transparent;
+  background: linear-gradient(90deg, #1f66e5, #7c4dff) border-box;
+  color: #fff;
+}
+
+.button.primary:hover {
+  background: linear-gradient(90deg, #1b5bcf, #6d40eb) border-box;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.icon-button {
+  width: 44px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.icon-button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+input:not([type='range'], [type='color'], [type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background-color: var(--background);
+}
+
+textarea {
+  display: block;
+  resize: vertical;
+}
+
+input[aria-invalid='true']:not([type='range'], [type='color'], [type='radio']) {
+  border-color: var(--error);
+}
+
+input[type='range'] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #5b8dff;
+}
+
+input[type='color'] {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+
+.color-field {
+  display: flex;
+  gap: 8px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hint {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hint.error {
+  color: var(--error);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.notice ul {
+  width: 100%;
+  padding-left: 20px;
+}
+
+/* Template picker */
+
+.picker {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 48px 0 32px;
+}
+
+.picker h1 {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.picker-head p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.template-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 24px;
+}
+
+.template-option {
+  display: block;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.template-option:hover {
+  background-color: var(--surface-strong);
+}
+
+.template-option:has(:checked) {
+  border-color: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--highlight);
+}
+
+.template-option:has(:focus-visible) {
+  outline: 2px solid var(--highlight);
+  outline-offset: 4px;
+}
+
+.template-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.template-name input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--highlight);
+  outline: none;
+}
+
+.template-note {
+  display: block;
+  margin: 4px 0 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.thumbnail {
+  pointer-events: none;
+}
+
+/* Editor */
+
+.editor {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+}
+
+.topbar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(11 15 25 / 0.85);
+  backdrop-filter: blur(16px);
+}
+
+.topbar .brand {
+  margin-right: auto;
+}
+
+.topbar select {
+  width: auto;
+}
+
+.status {
+  order: 1;
+  width: 100%;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tabs {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: rgb(11 15 25 / 0.85);
+  backdrop-filter: blur(16px);
+}
+
+.tabs button {
+  flex: 1;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.tabs button[aria-pressed='true'] {
+  border-color: var(--line);
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.workspace {
+  margin-top: 24px;
+}
+
+.form-section {
+  margin-bottom: 40px;
+}
+
+.form-section h2 {
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.items > fieldset {
+  margin-bottom: 12px;
+  padding: 16px 16px 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.item-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px -12px 0 0;
+}
+
+/* Entries with one field, like skills, take a single row. */
+.items > fieldset:has(.field:only-child) {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.items > fieldset:has(.field:only-child) .fields {
+  flex: 1;
+}
+
+.page-count {
+  min-height: 24px;
+  margin-top: 12px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Keeps the top bar on one line on 360px phones. */
+@media (max-width: 639.98px) {
+  .topbar .button {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .editor:not([data-tab='preview']) .preview,
+  .editor[data-tab='preview'] .controls {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .status {
+    order: 0;
+    width: auto;
+    margin-right: 8px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .editor {
+    padding: 0 32px 48px;
+  }
+
+  .topbar {
+    margin: 0 -32px;
+    padding: 12px 32px;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(400px, 5fr) 7fr;
+    gap: 40px;
+  }
+
+  .preview {
+    position: sticky;
+    top: 93px;
+    align-self: start;
+    max-height: calc(100vh - 93px);
+    overflow-y: auto;
+  }
+
+  .tabs {
+    position: static;
+    width: 240px;
+    margin-top: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .tabs [data-key='preview'] {
+    display: none;
+  }
+}
+
+/* CV paper. Colors, sizes and fonts come from the theme. */
+
+.paper-fit {
+  container-type: inline-size;
+}
+
+.paper {
+  --pt: calc(100cqw / var(--paper-width));
+  overflow-wrap: anywhere;
+  background: #fff;
+}
+
+.paper h2,
+.paper h3 {
+  font-weight: 700;
+}
+
+.paper a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
