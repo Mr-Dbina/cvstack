@@ -1,7 +1,7 @@
 import { ArrowLeft, Download } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { SaveState } from '../App';
-import type { Cv } from '../cv/schema';
+import { nextTime, type Cv } from '../cv/schema';
 import { unsupportedCharacters } from '../cv/sections';
 import { SaveNotice } from '../SaveNotice';
 import { Preview } from '../templates/Preview';
@@ -71,7 +71,7 @@ export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
     };
   }, [cv]);
 
-  const update = (next: Cv) => onChange({ ...next, updatedAt: new Date().toISOString() });
+  const update = (next: Cv) => onChange({ ...next, updatedAt: nextTime(next.updatedAt) });
 
   const exportPdf = async () => {
     setExporting('busy');

@@ -213,7 +213,7 @@ describe('storage', () => {
     expect((await load()).cvs).toHaveLength(2);
     expect((await load()).cvs).toContainEqual({ ...cv, title: 'Renamed' });
     await store.deleteCv(cv.id);
-    expect(await load()).toEqual({ cvs: [copy], available: true });
+    expect(await load()).toEqual({ cvs: [copy], account: null, available: true });
   });
 
   it('moves the CV of an older version once', async () => {
@@ -235,7 +235,7 @@ describe('storage', () => {
     const cv = sampleCv('classic');
     old.setItem('cvstack.cv', JSON.stringify(cv));
     vi.stubGlobal('indexedDB', undefined);
-    expect(await load()).toEqual({ cvs: [cv], available: false });
+    expect(await load()).toEqual({ cvs: [cv], account: null, available: false });
     expect(old.getItem('cvstack.cv')).toBe(JSON.stringify(cv));
     await expect(store.saveCv(cv)).rejects.toThrow();
   });

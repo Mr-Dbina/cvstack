@@ -1,8 +1,8 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { SaveState } from './App';
 import logo from './assets/cvstack-logo.png';
-import { duplicateCv, type Cv } from './cv/schema';
+import { duplicateCv, nextTime, type Cv } from './cv/schema';
 import { SaveNotice } from './SaveNotice';
 import { Preview } from './templates/Preview';
 
@@ -14,15 +14,16 @@ interface Props {
   onDelete: (cv: Cv) => Promise<void>;
   saveState: SaveState;
   onRetrySave: () => void;
+  accountBar: ReactNode;
 }
 
-export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props) {
+export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave, accountBar }: Props) {
   const newLink = useRef<HTMLAnchorElement>(null);
   const sorted = [...cvs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const rename = (cv: Cv) => {
     const title = window.prompt('CV name', cv.title)?.trim();
-    if (title && title !== cv.title) onSave({ ...cv, title, updatedAt: new Date().toISOString() });
+    if (title && title !== cv.title) onSave({ ...cv, title, updatedAt: nextTime(cv.updatedAt) });
   };
 
   const remove = async (cv: Cv) => {
@@ -33,10 +34,13 @@ export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props)
 
   return (
     <main className="picker">
-      <p className="brand">
-        <img src={logo} alt="" width={64} height={64} />
-        CV Stack
-      </p>
+      <header className="list-header">
+        <p className="brand">
+          <img src={logo} alt="" width={64} height={64} />
+          CV Stack
+        </p>
+        {accountBar}
+      </header>
       {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
       <div className="picker-head">
         <div>

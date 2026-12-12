@@ -373,6 +373,33 @@ input[type='color'] {
 
 /* CV list */
 
+.list-header,
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.list-header {
+  justify-content: space-between;
+}
+
+.account {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.account-email,
+.account-status {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.account-status {
+  color: var(--muted);
+}
+
 ul.template-options {
   list-style: none;
 }

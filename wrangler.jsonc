@@ -1,6 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cvstack",
+  "main": "api/src/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cvstack",
+      "database_id": "870d98b3-f371-4a65-95c6-d69cd4b29340",
+      "migrations_dir": "api/migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "cvstack-photos" }]
 }

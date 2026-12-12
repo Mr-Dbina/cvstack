@@ -131,6 +131,9 @@ export function switchTemplate(cv: Cv, templateId: TemplateId): Cv {
   return { ...cv, templateId, theme: untouched ? DEFAULT_THEMES[templateId] : cv.theme };
 }
 
+/** Always later than the old time, so an edit wins the sync even when this device's clock is behind. */
+export const nextTime = (old: string) => new Date(Math.max(Date.now(), Date.parse(old) + 1)).toISOString();
+
 export const duplicateCv = (cv: Cv): Cv => ({
   ...cv,
   id: crypto.randomUUID(),
