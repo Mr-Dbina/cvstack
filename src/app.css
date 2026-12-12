@@ -151,6 +151,66 @@ textarea {
   background-color: var(--background);
 }
 
+/* Browsers without base-select keep their own dropdown list. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    cursor: pointer;
+    transition: background-color 150ms ease-out;
+  }
+
+  select:hover {
+    background-color: var(--surface-strong);
+  }
+
+  select::picker-icon {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: -4px 4px 0 auto;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+  }
+
+  ::picker(select) {
+    margin: 4px 0;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #171c28;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+
+  option {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  option:hover,
+  option:focus-visible {
+    background: var(--surface-strong);
+  }
+
+  option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--highlight);
+  }
+}
+
 textarea {
   display: block;
   resize: vertical;
@@ -337,8 +397,12 @@ input[type='color'] {
   margin-right: auto;
 }
 
+/* The fixed width stops the bar from shifting when the paper size changes. */
 .topbar select {
-  width: auto;
+  width: 104px;
+  padding: 8px 16px;
+  border-color: var(--line);
+  border-radius: 22px;
 }
 
 .status {
@@ -444,7 +508,8 @@ input[type='color'] {
   }
 
   .topbar select {
-    padding: 8px;
+    width: 80px;
+    padding: 8px 8px 8px 10px;
   }
 }
 
