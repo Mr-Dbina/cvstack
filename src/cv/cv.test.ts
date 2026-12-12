@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { cvSchema, DEFAULT_THEMES, emptyCv, hexColor, switchTemplate } from './schema';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cvSchema, DEFAULT_THEMES, duplicateCv, emptyCv, hexColor, switchTemplate } from './schema';
 import { sampleCv } from './sample';
 import { getCenteredSections, getContacts, getSections, linkName, safeHref, setLinkUrl, unsupportedCharacters } from './sections';
-import { loadCv, saveCv } from './storage';
 import { contrastRatio, contrastWarnings } from './style';
 
 function memoryStorage(): Storage {
@@ -159,19 +160,61 @@ describe('contrast', () => {
 });
 
 describe('storage', () => {
-  it('round-trips', () => {
-    const storage = memoryStorage();
-    const cv = sampleCv('classic');
-    saveCv(cv, storage);
-    expect(loadCv(storage)).toEqual(cv);
+  let store: typeof import('./storage');
+  let old: Storage;
+  const load = () => store.loadCvs(() => old);
+
+  beforeEach(async () => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.resetModules(); // The module keeps its database connection.
+    store = await import('./storage');
+    old = memoryStorage();
   });
 
-  it.each(['{broken', '{"id":"old-shape"}'])('backs up unreadable data %s', (raw) => {
-    const storage = memoryStorage();
-    storage.setItem('cvstack.cv', raw);
-    expect(loadCv(storage)).toBeNull();
-    expect(storage.length).toBe(1);
-    expect(storage.key(0)).toMatch(/^cvstack\.cv\.backup-/);
-    expect(storage.getItem(storage.key(0)!)).toBe(raw);
+  it('saves, changes, duplicates and deletes CVs', async () => {
+    const cv = sampleCv('classic');
+    const copy = duplicateCv(cv);
+    expect(copy.title).toBe(`${cv.title} (copy)`);
+    expect(copy.id).not.toBe(cv.id);
+    await store.saveCv(cv);
+    await store.saveCv(copy);
+    await store.saveCv({ ...cv, title: 'Renamed' });
+    expect((await load()).cvs).toHaveLength(2);
+    expect((await load()).cvs).toContainEqual({ ...cv, title: 'Renamed' });
+    await store.deleteCv(cv.id);
+    expect(await load()).toEqual({ cvs: [copy], available: true });
+  });
+
+  it('moves the CV of an older version once', async () => {
+    const cv = sampleCv('classic');
+    old.setItem('cvstack.cv', JSON.stringify(cv));
+    expect((await load()).cvs).toEqual([cv]);
+    expect(old.length).toBe(0);
+    expect((await load()).cvs).toEqual([cv]);
+  });
+
+  it('does not replace newer edits with the old copy', async () => {
+    const cv = sampleCv('classic');
+    await store.saveCv({ ...cv, title: 'Newer' });
+    old.setItem('cvstack.cv', JSON.stringify(cv));
+    expect((await load()).cvs.map(({ title }) => title)).toEqual(['Newer']);
+  });
+
+  it('keeps the old copy when the new storage is blocked', async () => {
+    const cv = sampleCv('classic');
+    old.setItem('cvstack.cv', JSON.stringify(cv));
+    vi.stubGlobal('indexedDB', undefined);
+    expect(await load()).toEqual({ cvs: [cv], available: false });
+    expect(old.getItem('cvstack.cv')).toBe(JSON.stringify(cv));
+    await expect(store.saveCv(cv)).rejects.toThrow();
+  });
+
+  it.each(['{broken', '{"id":"old-shape"}'])('backs up unreadable data %s', async (raw) => {
+    old.setItem('cvstack.cv', raw);
+    expect((await load()).cvs).toEqual([]);
+    expect(old.length).toBe(1);
+    expect(old.key(0)).toMatch(/^cvstack\.cv\.backup-/);
+    expect(old.getItem(old.key(0)!)).toBe(raw);
   });
 });

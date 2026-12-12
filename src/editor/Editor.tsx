@@ -1,9 +1,9 @@
-import { Download } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import logo from '../assets/cvstack-logo.png';
+import type { SaveState } from '../App';
 import type { Cv } from '../cv/schema';
 import { unsupportedCharacters } from '../cv/sections';
-import { saveCv } from '../cv/storage';
+import { SaveNotice } from '../SaveNotice';
 import { Preview } from '../templates/Preview';
 import { CvForm } from './CvForm';
 import { StylePanel } from './StylePanel';
@@ -34,25 +34,27 @@ const TABS = [
   ['preview', 'Preview'],
 ] as const;
 
-export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void }) {
+const SAVE_LABELS: Record<SaveState, string> = {
+  saved: 'Saved on this device',
+  saving: 'Saving',
+  failed: 'Not saved',
+};
+
+interface Props {
+  cv: Cv;
+  onChange: (cv: Cv) => void;
+  saveState: SaveState;
+  onRetrySave: () => void;
+}
+
+export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('edit');
-  const [saved, setSaved] = useState(true);
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
   // The preview uses the PDF's fitted size. The saved CV keeps the chosen one.
   const fittedCv = useMemo(() => ({ ...cv, theme: { ...cv.theme, scale: cv.theme.scale * fit } }), [cv, fit]);
   const unsupported = unsupportedCharacters(cv.data);
-
-  const save = () => {
-    try {
-      saveCv(cv);
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  };
-  useEffect(save, [cv]);
 
   useEffect(() => {
     let stale = false;
@@ -84,13 +86,12 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
   return (
     <div className="editor" data-tab={tab}>
       <header className="topbar">
-        <h1 className="brand">
-          <img src={logo} alt="" width={64} height={64} />
-          CV Stack
-        </h1>
-        <p className="status" role="status">
-          {saved ? 'Saved on this device' : 'Not saved'}
-        </p>
+        <a className="icon-button" href="#/cvs" aria-label="All CVs">
+          <ArrowLeft aria-hidden />
+        </a>
+        <h1 className="cv-title">{cv.title}</h1>
+        {/* Not a live region, because it changes on every key press. SaveNotice announces failures. */}
+        <p className="status">{SAVE_LABELS[saveState]}</p>
         <select
           aria-label="Paper size"
           value={cv.paperSize}
@@ -104,14 +105,7 @@ export function Editor({ cv, onChange }: { cv: Cv; onChange: (cv: Cv) => void })
         </button>
       </header>
 
-      {!saved && (
-        <div className="notice" role="alert">
-          <p>Your browser blocked saving. Export a PDF before you close this page.</p>
-          <button type="button" className="button" onClick={save}>
-            Try again
-          </button>
-        </div>
-      )}
+      {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
       {exporting === 'failed' && (
         <div className="notice" role="alert">
           <p>The PDF could not be created. Check your connection and try again.</p>

@@ -128,3 +128,10 @@ export function switchTemplate(cv: Cv, templateId: TemplateId): Cv {
   const untouched = (Object.keys(old) as (keyof Theme)[]).every((key) => cv.theme[key] === old[key]);
   return { ...cv, templateId, theme: untouched ? DEFAULT_THEMES[templateId] : cv.theme };
 }
+
+export const duplicateCv = (cv: Cv): Cv => ({
+  ...cv,
+  id: crypto.randomUUID(),
+  title: `${cv.title} (copy)`,
+  updatedAt: new Date().toISOString(),
+});

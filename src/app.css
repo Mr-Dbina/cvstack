@@ -96,6 +96,7 @@ textarea {
 
 .button {
   padding: 0 20px;
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -370,6 +371,43 @@ input[type='color'] {
   pointer-events: none;
 }
 
+/* CV list */
+
+ul.template-options {
+  list-style: none;
+}
+
+.cv-card {
+  position: relative;
+}
+
+.cv-link {
+  display: block;
+  color: inherit;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Makes the whole card open the CV. */
+.cv-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.cv-card .thumbnail {
+  aspect-ratio: 1 / 1.2;
+  overflow: hidden;
+  background: #fff;
+}
+
+.cv-card .item-actions {
+  position: relative;
+  margin: 8px -12px -12px 0;
+}
+
 /* Editor */
 
 .editor {
@@ -393,8 +431,14 @@ input[type='color'] {
   backdrop-filter: blur(16px);
 }
 
-.topbar .brand {
-  margin-right: auto;
+.cv-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The fixed width stops the bar from shifting when the paper size changes. */
