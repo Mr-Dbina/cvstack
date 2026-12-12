@@ -5,3 +5,4 @@ dist
 .dev.vars
 .playwright-mcp
 .omc
+client_secret*.json
