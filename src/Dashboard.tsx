@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, CircleX, Gift, Heart, MessageSquare, PartyPopper, Plus } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, Gift, MessageSquare, PartyPopper, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SaveState } from './App';
 import { STATUS_LABELS, STATUSES, type Application } from './applications/schema';
@@ -9,7 +9,6 @@ import { SaveNotice } from './SaveNotice';
 import { Preview } from './templates/Preview';
 
 const STATUS_ICONS = {
-  favourites: Heart,
   applied: CircleCheck,
   interview: MessageSquare,
   offer: Gift,

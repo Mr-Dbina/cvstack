@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Heart, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { nextTime, type Cv } from '../cv/schema';
 import { safeHref } from '../cv/sections';
@@ -15,7 +15,7 @@ const formatDate = (date: string) => new Date(date).toLocaleDateString('en', { d
 
 const menuId = (id: string) => `move-${id}`;
 
-const blankApplication = (status: Status = 'favourites'): Application => ({
+const blankApplication = (status: Status = 'applied'): Application => ({
   id: crypto.randomUUID(),
   company: '',
   role: '',
@@ -41,7 +41,7 @@ interface Props {
 export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
   const [editing, setEditing] = useState<Application | null>(null);
   /** The one column that phones show. */
-  const [tab, setTab] = useState<Status>('favourites');
+  const [tab, setTab] = useState<Status>('applied');
   const addButton = useRef<HTMLButtonElement>(null);
   const moved = useRef<{ id: string; status: Status } | null>(null);
 
@@ -217,7 +217,7 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
               }}
             >
               <div className="board-column-head">
-                {status === 'favourites' ? <Heart aria-hidden /> : <span className="status-dot" />}
+                <span className="status-dot" />
                 <h2 id={`column-${status}`}>{STATUS_LABELS[status]}</h2>
                 <span className="count">{cards.length}</span>
               </div>

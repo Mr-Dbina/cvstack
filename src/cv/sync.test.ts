@@ -613,3 +613,19 @@ it('counts events of guests and users, and deletes them with the account', async
   env.EVENT_LIMIT = EVENT_LIMIT;
   expect(await rows()).toEqual([guest]);
 });
+
+it('allows cross-origin calls only from the production site', async () => {
+  const preflight = (origin: string) =>
+    app.request(
+      `${ORIGIN}/api/cvs/one`,
+      { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'PUT' } },
+      env,
+    );
+  const { headers } = await preflight('https://cvstack-beryl.vercel.app');
+  expect(headers.get('Access-Control-Allow-Origin')).toBe('https://cvstack-beryl.vercel.app');
+  expect(headers.get('Access-Control-Allow-Credentials')).toBe('true');
+  expect(headers.get('Access-Control-Allow-Methods')).toContain('PUT');
+  expect(headers.get('Access-Control-Allow-Headers')).toContain('X-User-Id');
+  const other = await preflight('https://cvstack-evil.vercel.app');
+  expect(other.headers.get('Access-Control-Allow-Origin')).not.toBe('https://cvstack-evil.vercel.app');
+});

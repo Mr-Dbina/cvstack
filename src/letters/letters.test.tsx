@@ -55,6 +55,14 @@ beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.stubGlobal('scrollTo', () => {});
   vi.stubGlobal('confirm', () => true);
+  // jsdom can lack the modal methods of dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     if (path === '/api/generate/cover-letter') return answer();
     if (!signedIn) return new Response(null, { status: 401 });
@@ -172,13 +180,6 @@ it('keeps edits made while the AI writes', async () => {
 });
 
 it('keeps a letter and an application usable after their CV is deleted', async () => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-    this.open = false;
-    this.dispatchEvent(new Event('close'));
-  };
   await openApp();
   fillJob();
   click('Start from an outline');
@@ -196,6 +197,7 @@ it('keeps a letter and an application usable after their CV is deleted', async (
 
   await go('#/cvs', 'Your CVs');
   click('Delete Web CV');
+  click('Delete');
   await waitFor(() => expect(screen.queryByText('Web CV')).toBeNull());
 
   await openApp();
@@ -223,11 +225,14 @@ it('lists letters, saves nothing for an untouched new one, and deletes after a y
   await saved();
   await go('#/letters', 'Your cover letters');
   expect(screen.getByRole('link', { name: 'Web Developer at Harbor' })).toBeTruthy();
-  vi.stubGlobal('confirm', () => false);
   click('Delete Web Developer at Harbor');
+  const dialog = within(screen.getByRole('alertdialog', { name: 'Delete cover letter' }));
+  expect(dialog.getByText(`Delete "Web Developer at Harbor"? This can't be undone.`)).toBeTruthy();
+  click('Cancel');
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   expect(screen.getByRole('link', { name: 'Web Developer at Harbor' })).toBeTruthy();
-  vi.stubGlobal('confirm', () => true);
   click('Delete Web Developer at Harbor');
+  click('Delete');
   await screen.findByText('You have no cover letters yet');
   await openApp();
   expect(screen.getByText('You have no cover letters yet')).toBeTruthy();

@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { SaveState } from '../App';
+import { ConfirmDelete } from '../ConfirmDelete';
 import type { Cv } from '../cv/schema';
 import { SaveNotice } from '../SaveNotice';
 import { Preview } from '../templates/Preview';
@@ -19,10 +20,10 @@ interface Props {
 
 export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave }: Props) {
   const newLink = useRef<HTMLAnchorElement>(null);
+  const [deleting, setDeleting] = useState<CoverLetter | null>(null);
   const sorted = [...letters].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const remove = async (letter: CoverLetter) => {
-    if (!window.confirm(`Delete "${letterName(letter)}"? This can't be undone.`)) return;
     await onDelete(letter);
     newLink.current?.focus();
   };
@@ -54,7 +55,7 @@ export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave }: P
                 type="button"
                 className="icon-button"
                 aria-label={`Delete ${letterName(letter)}`}
-                onClick={() => remove(letter)}
+                onClick={() => setDeleting(letter)}
               >
                 <Trash2 aria-hidden />
               </button>
@@ -62,6 +63,14 @@ export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave }: P
           </li>
         ))}
       </ul>
+      {deleting && (
+        <ConfirmDelete
+          title="Delete cover letter"
+          name={letterName(deleting)}
+          onConfirm={() => remove(deleting)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </main>
   );
 }

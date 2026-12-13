@@ -1,6 +1,7 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { SaveState } from './App';
+import { ConfirmDelete } from './ConfirmDelete';
 import { duplicateCv, nextTime, type Cv } from './cv/schema';
 import { SaveNotice } from './SaveNotice';
 import { Preview } from './templates/Preview';
@@ -17,6 +18,7 @@ interface Props {
 
 export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props) {
   const newLink = useRef<HTMLAnchorElement>(null);
+  const [deleting, setDeleting] = useState<Cv | null>(null);
   const sorted = [...cvs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const rename = (cv: Cv) => {
@@ -25,7 +27,6 @@ export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props)
   };
 
   const remove = async (cv: Cv) => {
-    if (!window.confirm(`Delete "${cv.title}"? This can't be undone.`)) return;
     await onDelete(cv);
     newLink.current?.focus();
   };
@@ -64,13 +65,21 @@ export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props)
               >
                 <Copy aria-hidden />
               </button>
-              <button type="button" className="icon-button" aria-label={`Delete ${cv.title}`} onClick={() => remove(cv)}>
+              <button type="button" className="icon-button" aria-label={`Delete ${cv.title}`} onClick={() => setDeleting(cv)}>
                 <Trash2 aria-hidden />
               </button>
             </div>
           </li>
         ))}
       </ul>
+      {deleting && (
+        <ConfirmDelete
+          title="Delete CV"
+          name={deleting.title}
+          onConfirm={() => remove(deleting)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </main>
   );
 }

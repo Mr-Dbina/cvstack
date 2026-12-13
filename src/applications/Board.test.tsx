@@ -27,7 +27,7 @@ const addCard = async (role: string, company = 'Bayview') => {
   type('Job title', role);
   type('Company', company);
   click('Save');
-  await cardIn('Favourites', role);
+  await cardIn('Applied', role);
 };
 
 beforeEach(() => {
@@ -59,14 +59,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens from the dashboard and shows the six columns', async () => {
+it('opens from the dashboard and shows the five columns', async () => {
   location.hash = '';
   await openApp();
   expect(screen.getByRole('link', { name: 'Applications' }).getAttribute('href')).toBe('#/applications');
   location.hash = '#/applications';
   await screen.findByRole('heading', { name: 'Your applications' });
   expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-    'Favourites',
     'Applied',
     'Interview',
     'Offer',
@@ -99,12 +98,12 @@ it('moves a card with its menu, keeps focus on the menu, and keeps the move afte
   await addCard('Web Intern');
   type('Move to… Web Intern at Bayview', 'interview');
   await cardIn('Interview', 'Web Intern');
-  expect(within(column('Favourites')).queryByRole('listitem')).toBeNull();
+  expect(within(column('Applied')).queryByRole('listitem')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Move to… Web Intern at Bayview')));
 
   await openApp();
   await cardIn('Interview', 'Web Intern');
-  expect(within(column('Favourites')).queryByRole('listitem')).toBeNull();
+  expect(within(column('Applied')).queryByRole('listitem')).toBeNull();
 });
 
 it('puts a moved card at the end of its new column', async () => {
@@ -132,7 +131,7 @@ it('moves a card that is dropped on another column', async () => {
       return [...data.keys()];
     },
   };
-  fireEvent.dragStart(await cardIn('Favourites', 'Web Intern'), { dataTransfer });
+  fireEvent.dragStart(await cardIn('Applied', 'Web Intern'), { dataTransfer });
   expect(fireEvent.dragOver(column('Hired'), { dataTransfer })).toBe(false); // False means the drop is allowed.
   fireEvent.drop(column('Hired'), { dataTransfer });
   await cardIn('Hired', 'Web Intern');
@@ -158,7 +157,7 @@ it('deletes a card only after the user confirms', async () => {
   await addCard('Web Intern');
   vi.stubGlobal('confirm', () => false);
   click('Delete Web Intern at Bayview');
-  await cardIn('Favourites', 'Web Intern');
+  await cardIn('Applied', 'Web Intern');
   vi.stubGlobal('confirm', () => true);
   click('Delete Web Intern at Bayview');
   await waitFor(() => expect(screen.queryByText('Web Intern')).toBeNull());
@@ -174,7 +173,7 @@ it('does not turn a script address into a link', async () => {
   type('Company', 'Bayview');
   type('Link', 'javascript:alert(1)');
   click('Save');
-  expect(within(await cardIn('Favourites', 'Web Intern')).queryByRole('link')).toBeNull();
+  expect(within(await cardIn('Applied', 'Web Intern')).queryByRole('link')).toBeNull();
 });
 
 it('keeps the form open when the browser cannot save', async () => {
@@ -192,7 +191,7 @@ it('keeps the form open when the browser cannot save', async () => {
   put.mockRestore();
   expect(screen.getByLabelText<HTMLInputElement>('Job title').value).toBe('Web Intern');
   click('Save');
-  await cardIn('Favourites', 'Web Intern');
+  await cardIn('Applied', 'Web Intern');
 });
 
 it('sends a moved card to the account', async () => {
@@ -219,10 +218,30 @@ it('adds a card from a column, and counts it', async () => {
 it('shows the tab of a card after it moves', async () => {
   await openApp();
   const tab = (name: RegExp) => within(screen.getByRole('group', { name: 'Columns' })).getByRole('button', { name });
-  expect(tab(/Favourites/).getAttribute('aria-pressed')).toBe('true');
+  expect(tab(/Applied/).getAttribute('aria-pressed')).toBe('true');
   await addCard('Web Intern');
   type('Move to… Web Intern at Bayview', 'offer');
   await waitFor(() => expect(tab(/Offer 1/).getAttribute('aria-pressed')).toBe('true'));
   expect(column('Offer').dataset.active).toBe('true');
-  expect(column('Favourites').dataset.active).toBe('false');
+  expect(column('Applied').dataset.active).toBe('false');
+});
+
+it('keeps a card from the removed Favourites column', async () => {
+  vi.resetModules();
+  const { saveItem } = await import('../cv/storage');
+  const old = {
+    id: 'old',
+    company: 'Bayview',
+    role: 'Web Intern',
+    url: '',
+    status: 'favourites',
+    notes: 'Ask about the laptop',
+    cvId: '',
+    appliedOn: '',
+    position: 1,
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  };
+  await saveItem('application', old as unknown as Application);
+  await openApp();
+  expect(within(await cardIn('Applied', 'Web Intern')).getByText('Ask about the laptop')).toBeTruthy();
 });

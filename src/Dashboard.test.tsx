@@ -99,7 +99,7 @@ it('shows the three newest CVs and letters, and the same counts as the board', a
   expect(screen.getByRole('link', { name: 'CV 4' }).getAttribute('href')).toBe('#/cvs/cv-4');
   expect(screen.getByRole('link', { name: 'Job 4' }).getAttribute('href')).toBe('#/letters/letter-4');
   const shown = counts();
-  expect(shown).toEqual(['Favourites 0', 'Applied 2', 'Interview 0', 'Offer 0', 'Rejected 0', 'Hired 1']);
+  expect(shown).toEqual(['Applied 2', 'Interview 0', 'Offer 0', 'Rejected 0', 'Hired 1']);
   await go('#/applications', 'Your applications');
   expect(boardCounts()).toEqual(shown);
 });
@@ -117,7 +117,23 @@ it('follows edits, new items, moves and deletions', async () => {
   await go('#/', 'Dashboard');
   expect(items('Recent CVs')).toEqual(['Renamed CV', 'New CV']);
   await go('#/cvs', 'Your CVs');
+  // Cancel, Escape and the backdrop all keep the CV.
+  for (const cancel of [
+    () => click('Cancel'),
+    (dialog: HTMLDialogElement) => dialog.close(), // What the browser does on Escape.
+    (dialog: HTMLDialogElement) => fireEvent.click(dialog, { clientX: 5, clientY: 5 }), // jsdom gives the dialog no size.
+  ]) {
+    click('Delete New CV');
+    const dialog = screen.getByRole<HTMLDialogElement>('alertdialog', { name: 'Delete CV' });
+    expect(within(dialog).getByText(`Delete "New CV"? This can't be undone.`)).toBeTruthy();
+    fireEvent.click(dialog, { clientX: 0, clientY: 0 }); // On the padding, so it stays open.
+    expect(dialog.open).toBe(true);
+    cancel(dialog);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByText('New CV')).toBeTruthy();
+  }
   click('Delete New CV');
+  click('Delete');
   await waitFor(() => expect(screen.queryByText('New CV')).toBeNull());
 
   await go('#/letters/new', 'Untitled cover letter');
@@ -130,13 +146,13 @@ it('follows edits, new items, moves and deletions', async () => {
   type('Company', 'Bayview');
   click('Save');
   fireEvent.change(await screen.findByLabelText('Move to… Web Intern at Bayview'), { target: { value: 'interview' } });
-  await waitFor(() => expect(boardCounts()[2]).toBe('Interview 1'));
+  await waitFor(() => expect(boardCounts()[1]).toBe('Interview 1'));
 
   await go('#/', 'Dashboard');
   const check = () => {
     expect(items('Recent CVs')).toEqual(['Renamed CV']);
     expect(items('Recent cover letters')).toEqual(['Web Developer']);
-    expect(counts()).toEqual(['Favourites 0', 'Applied 0', 'Interview 1', 'Offer 0', 'Rejected 0', 'Hired 0']);
+    expect(counts()).toEqual(['Applied 0', 'Interview 1', 'Offer 0', 'Rejected 0', 'Hired 0']);
   };
   check();
   await openApp();
@@ -144,9 +160,9 @@ it('follows edits, new items, moves and deletions', async () => {
 
   await go('#/applications', 'Your applications');
   click('Delete Web Intern at Bayview');
-  await waitFor(() => expect(boardCounts()[2]).toBe('Interview 0'));
+  await waitFor(() => expect(boardCounts()[1]).toBe('Interview 0'));
   await go('#/', 'Dashboard');
-  expect(counts()[2]).toBe('Interview 0');
+  expect(counts()[1]).toBe('Interview 0');
 });
 
 it('opens the form for a new application from the dashboard', async () => {
@@ -165,7 +181,7 @@ it('opens the form for a new application from the dashboard', async () => {
   await waitFor(() => expect(location.hash).toBe('#/applications'));
   expect(screen.queryByRole('dialog')).toBeNull();
   await go('#/', 'Dashboard');
-  expect(counts()[0]).toBe('Favourites 1');
+  expect(counts()[0]).toBe('Applied 1');
 });
 
 it('marks the open section, and keeps the navigation on every page', async () => {

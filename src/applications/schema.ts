@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-export const STATUSES = ['favourites', 'applied', 'interview', 'offer', 'rejected', 'hired'] as const;
+export const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'hired'] as const;
 
 export const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
-  favourites: 'Favourites',
   applied: 'Applied',
   interview: 'Interview',
   offer: 'Offer',
@@ -16,7 +15,8 @@ export const applicationSchema = z.object({
   company: z.string(),
   role: z.string(),
   url: z.string(),
-  status: z.enum(STATUSES),
+  // Cards saved before the Favourites column was removed move to the first column, so none disappear.
+  status: z.preprocess((status) => (status === 'favourites' ? 'applied' : status), z.enum(STATUSES)),
   notes: z.string(),
   /** Empty without a CV. Cards from before this field have none, and the CV can be deleted later. */
   cvId: z.string().default(''),

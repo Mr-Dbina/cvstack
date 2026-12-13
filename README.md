@@ -7,7 +7,7 @@ Build a CV that applicant tracking systems can read, then download it as a PDF. 
 - **CV editor:** three templates, a live preview, style controls, A4 and Letter paper, and a PDF with real text.
 - **AI interview:** answer questions and the AI sorts the answers into a CV. The form works without AI.
 - **Cover letters:** the AI writes a letter from the facts in a CV, or you start from an outline.
-- **Application board:** six stages from Favourites to Hired, with drag and drop or a menu.
+- **Application board:** five stages from Applied to Hired, with drag and drop or a menu.
 - **Works without an account:** everything is saved in the browser. Sign in with Google to sync between devices.
 - **Installable and offline:** editing works offline after the first visit. PDF export works offline after a CV has been opened once online. AI and sync need a connection.
 
