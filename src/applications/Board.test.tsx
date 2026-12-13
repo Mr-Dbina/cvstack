@@ -59,7 +59,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens from the header of the CV list and shows the six columns', async () => {
+it('opens from the dashboard and shows the six columns', async () => {
   location.hash = '';
   await openApp();
   expect(screen.getByRole('link', { name: 'Applications' }).getAttribute('href')).toBe('#/applications');

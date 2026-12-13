@@ -1,9 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import type { SaveState } from '../App';
 import type { Cv } from '../cv/schema';
 import { SaveNotice } from '../SaveNotice';
-import { SiteHeader } from '../SiteHeader';
 import { Preview } from '../templates/Preview';
 import { paperFor } from './LetterEditor';
 import { letterName, type CoverLetter } from './schema';
@@ -16,10 +15,9 @@ interface Props {
   onDelete: (letter: CoverLetter) => Promise<void>;
   saveState: SaveState;
   onRetrySave: () => void;
-  accountBar: ReactNode;
 }
 
-export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave, accountBar }: Props) {
+export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave }: Props) {
   const newLink = useRef<HTMLAnchorElement>(null);
   const sorted = [...letters].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -31,7 +29,6 @@ export function LetterList({ letters, cvs, onDelete, saveState, onRetrySave, acc
 
   return (
     <main className="picker">
-      <SiteHeader current="Cover letters" accountBar={accountBar} />
       {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
       <div className="picker-head">
         <div>

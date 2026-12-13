@@ -7,11 +7,14 @@ import { loadDraft, newDraft, storeDraft, type Draft } from './cv/interview';
 import { nextTime, type Cv } from './cv/schema';
 import { deleteCv, deleteItem, loadCvs, loadItems, saveCv, saveItem, type Account } from './cv/storage';
 import { signOut, syncItems } from './cv/sync';
+import { Dashboard } from './Dashboard';
 import { Editor } from './editor/Editor';
 import { Interview } from './Interview';
 import { LetterEditor } from './letters/LetterEditor';
 import { LetterList } from './letters/LetterList';
 import { blankLetter, type CoverLetter } from './letters/schema';
+import { Settings } from './Settings';
+import { SiteHeader } from './SiteHeader';
 import { TemplatePicker } from './TemplatePicker';
 
 /** Items that save on every key press. */
@@ -23,6 +26,9 @@ export type SaveState = 'saved' | 'saving' | 'failed';
 
 /** Wait after the last edit before the CV goes to the server. */
 const SYNC_DELAY = 2000;
+
+/** The board with an open form for a new card. */
+const NEW_APPLICATION = '#/applications/new';
 
 const signInFailed = new URLSearchParams(location.search).get('signin') === 'failed';
 if (signInFailed) history.replaceState(null, '', location.pathname + location.hash);
@@ -143,7 +149,8 @@ export function App() {
   const openLetter = letterRoute === 'new' ? newLetter.current : letters.find(({ id }) => id === letterRoute);
 
   // The first edit of a new letter changes the address but not the page, so it must not scroll.
-  const page = openLetter?.id ?? hash;
+  // Closing the form for a new card does the same.
+  const page = openLetter?.id ?? (hash === NEW_APPLICATION ? '#/applications' : hash);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page]);
@@ -259,79 +266,100 @@ export function App() {
 
   if (!cvs) return null;
 
-  const route = hash.replace(/^#\/cvs\/?/, '');
-  const open = cvs.find(({ id }) => id === route);
+  const renderPage = () => {
+    const route = hash.replace(/^#\/cvs\/?/, '');
+    const open = cvs.find(({ id }) => id === route);
 
-  if (open) return <Editor key={open.id} cv={open} onChange={save} saveState={saveState} onRetrySave={retry} />;
-  if (route === 'new') {
-    // A CV that is already in the list can have newer edits, so its old draft must not replace it.
-    if (!draft || cvs.some(({ id }) => id === draft.cv.id)) {
-      return <TemplatePicker onPick={(templateId) => changeDraft(newDraft(templateId))} />;
+    if (open) return <Editor key={open.id} cv={open} onChange={save} saveState={saveState} onRetrySave={retry} />;
+    if (route === 'new') {
+      // A CV that is already in the list can have newer edits, so its old draft must not replace it.
+      if (!draft || cvs.some(({ id }) => id === draft.cv.id)) {
+        return <TemplatePicker onPick={(templateId) => changeDraft(newDraft(templateId))} />;
+      }
+      return (
+        <Interview
+          draft={draft}
+          onChange={changeDraft}
+          onFinish={(cv) => {
+            void save({ ...cv, updatedAt: nextTime(cv.updatedAt) }).then((saved) => saved && changeDraft(null));
+            location.replace(`#/cvs/${cv.id}`); // Back goes to the list, not to the interview.
+          }}
+          onDiscard={() => changeDraft(null)}
+        />
+      );
     }
+    if (openLetter) {
+      return (
+        <LetterEditor
+          key={openLetter.id}
+          letter={openLetter}
+          cvs={cvs}
+          onChange={saveLetter}
+          saveState={saveState}
+          onRetrySave={retry}
+        />
+      );
+    }
+    if (hash.startsWith('#/letters')) {
+      return (
+        <LetterList
+          letters={letters}
+          cvs={cvs}
+          onDelete={removeLetter}
+          saveState={saveState}
+          onRetrySave={retry}
+        />
+      );
+    }
+    if (hash.startsWith('#/applications')) {
+      return (
+        <Board
+          applications={applications}
+          cvs={cvs}
+          onSave={saveApplication}
+          onDelete={removeApplication}
+          adding={hash === NEW_APPLICATION}
+        />
+      );
+    }
+    if (hash.startsWith('#/cvs')) {
+      return (
+        <CvList
+          cvs={cvs}
+          onSave={save}
+          onDelete={remove}
+          saveState={saveState}
+          onRetrySave={retry}
+        />
+      );
+    }
+    if (hash === '#/settings') return <Settings account={account} />;
     return (
-      <Interview
-        draft={draft}
-        onChange={changeDraft}
-        onFinish={(cv) => {
-          void save({ ...cv, updatedAt: nextTime(cv.updatedAt) }).then((saved) => saved && changeDraft(null));
-          location.replace(`#/cvs/${cv.id}`); // Back goes to the list, not to the interview.
-        }}
-        onDiscard={() => changeDraft(null)}
-      />
-    );
-  }
-  if (openLetter) {
-    return (
-      <LetterEditor
-        key={openLetter.id}
-        letter={openLetter}
+      <Dashboard
         cvs={cvs}
-        onChange={saveLetter}
-        saveState={saveState}
-        onRetrySave={retry}
-      />
-    );
-  }
-  const accountBar = (
-    <AccountBar
-      account={account}
-      syncState={syncState}
-      signInFailed={signInFailed}
-      onSync={sync}
-      onSignOut={leaveAccount}
-    />
-  );
-  if (hash.startsWith('#/letters')) {
-    return (
-      <LetterList
         letters={letters}
-        cvs={cvs}
-        onDelete={removeLetter}
+        applications={applications}
         saveState={saveState}
         onRetrySave={retry}
-        accountBar={accountBar}
       />
     );
-  }
-  if (hash === '#/applications') {
-    return (
-      <Board
-        applications={applications}
-        cvs={cvs}
-        onSave={saveApplication}
-        onDelete={removeApplication}
-        accountBar={accountBar}
-      />
-    );
-  }
+  };
+
   return (
-    <CvList
-      cvs={cvs}
-      onSave={save}
-      onDelete={remove}
-      saveState={saveState}
-      onRetrySave={retry}
-      accountBar={accountBar}
-    />
+    <div className="shell">
+      <SiteHeader
+        hash={hash}
+        accountBar={
+          <AccountBar
+            account={account}
+            syncState={syncState}
+            signInFailed={signInFailed}
+            onSync={sync}
+            onSignOut={leaveAccount}
+          />
+        }
+      />
+      {renderPage()}
+    </div>
   );
 }

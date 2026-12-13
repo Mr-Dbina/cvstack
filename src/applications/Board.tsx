@@ -1,8 +1,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nextTime, type Cv } from '../cv/schema';
 import { safeHref } from '../cv/sections';
-import { SiteHeader } from '../SiteHeader';
 import { ApplicationDialog, type ApplicationFields } from './ApplicationDialog';
 import { STATUS_LABELS, STATUSES, type Application } from './schema';
 
@@ -35,13 +34,18 @@ interface Props {
   /** Resolves to false when the browser could not save. */
   onSave: (application: Application) => Promise<boolean>;
   onDelete: (application: Application) => Promise<void>;
-  accountBar: ReactNode;
+  /** True on the address that opens the form for a new card. */
+  adding: boolean;
 }
 
-export function Board({ applications, cvs, onSave, onDelete, accountBar }: Props) {
+export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
   const [editing, setEditing] = useState<Application | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const moved = useRef<{ id: string; status: Status } | null>(null);
+
+  useEffect(() => {
+    if (adding) setEditing(blankApplication());
+  }, [adding]);
 
   const inColumn = (status: Status) =>
     applications
@@ -150,7 +154,6 @@ export function Board({ applications, cvs, onSave, onDelete, accountBar }: Props
 
   return (
     <main className="picker board-page">
-      <SiteHeader current="Applications" accountBar={accountBar} />
       <div className="picker-head">
         <div>
           <h1>Your applications</h1>
@@ -197,7 +200,11 @@ export function Board({ applications, cvs, onSave, onDelete, accountBar }: Props
           onClose={() => {
             setEditing(null);
             // A new status moves the card, so the button that opened the form is gone.
-            if (document.activeElement === document.body) document.getElementById(menuId(editing.id))?.focus();
+            // A form that opened from the dashboard has no such button on this page.
+            if (document.activeElement === document.body) {
+              (document.getElementById(menuId(editing.id)) ?? addButton.current)?.focus();
+            }
+            if (adding) location.replace('#/applications'); // Back goes to the page before the form.
           }}
         />
       )}

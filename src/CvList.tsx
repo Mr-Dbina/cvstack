@@ -1,9 +1,8 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import type { SaveState } from './App';
 import { duplicateCv, nextTime, type Cv } from './cv/schema';
 import { SaveNotice } from './SaveNotice';
-import { SiteHeader } from './SiteHeader';
 import { Preview } from './templates/Preview';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en', { dateStyle: 'medium' });
@@ -14,10 +13,9 @@ interface Props {
   onDelete: (cv: Cv) => Promise<void>;
   saveState: SaveState;
   onRetrySave: () => void;
-  accountBar: ReactNode;
 }
 
-export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave, accountBar }: Props) {
+export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave }: Props) {
   const newLink = useRef<HTMLAnchorElement>(null);
   const sorted = [...cvs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -34,7 +32,6 @@ export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave, accountB
 
   return (
     <main className="picker">
-      <SiteHeader current="CVs" accountBar={accountBar} />
       {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
       <div className="picker-head">
         <div>

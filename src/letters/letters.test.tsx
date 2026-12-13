@@ -158,7 +158,7 @@ it('keeps a letter and an application usable after their CV is deleted', async (
   click('Save');
   expect((await screen.findByRole('link', { name: 'CV: Web CV' })).getAttribute('href')).toBe(`#/cvs/${cv.id}`);
 
-  await go('#/', 'Your CVs');
+  await go('#/cvs', 'Your CVs');
   click('Delete Web CV');
   await waitFor(() => expect(screen.queryByText('Web CV')).toBeNull());
 

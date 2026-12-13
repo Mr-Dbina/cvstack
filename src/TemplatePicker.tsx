@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import logo from './assets/cvstack-logo.png';
 import { sampleCv } from './cv/sample';
 import type { TemplateId } from './cv/schema';
 import { Preview } from './templates/Preview';
@@ -24,10 +23,6 @@ export function TemplatePicker({ onPick }: { onPick: (id: TemplateId) => void })
   const [selected, setSelected] = useState<TemplateId>('classic');
   return (
     <main className="picker">
-      <p className="brand">
-        <img src={logo} alt="" width={64} height={64} />
-        CV Stack
-      </p>
       <form
         onSubmit={(event) => {
           event.preventDefault();
