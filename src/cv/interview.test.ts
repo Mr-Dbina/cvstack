@@ -4,7 +4,7 @@ import { getPlatformProxy } from 'wrangler';
 import { z } from 'zod';
 import { sha256, type AppEnv } from '../../api/src/auth';
 import app from '../../api/src/index';
-import { ipGroup } from '../../api/src/interview';
+import { ipGroup } from '../../api/src/ai';
 import {
   answerDirectly,
   applyReply,

@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { Buffer } from 'node:buffer';
 import { z } from 'zod';
 import { cvSchema } from '../../src/cv/schema';
-import { requireUser, sha256, type AppEnv } from './auth';
+import { requireSameUser, requireUser, sha256, type AppEnv } from './auth';
 
 const PHOTO_PREFIX = 'data:image/jpeg;base64,';
 const MAX_BODY = 1024 * 1024;
@@ -54,12 +54,7 @@ async function writeCv(c: Context<AppEnv>, id: string, updatedAt: string, data: 
 }
 
 export const cvs = new Hono<AppEnv>()
-  .use(requireUser)
-  // Another tab can switch accounts during a sync. The CVs of one account must not reach the other.
-  .use(async (c, next) => {
-    if (c.req.header('X-User-Id') !== c.var.user.id) return c.json({ error: 'The account changed' }, 401);
-    await next();
-  })
+  .use(requireUser, requireSameUser)
   .get('/', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT id, updated_at AS updatedAt, data IS NULL AS deleted FROM cvs WHERE user_id = ?',

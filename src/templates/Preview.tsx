@@ -1,6 +1,7 @@
 import { Fragment, memo, type CSSProperties } from 'react';
 import { fontStack } from '../cv/fonts';
 import type { Cv } from '../cv/schema';
+import { toParagraphs } from '../letters/schema';
 import {
   getCenteredContacts,
   getCenteredSections,
@@ -115,10 +116,10 @@ function CenteredBody({ cv }: { cv: Cv }) {
 }
 
 /** HTML twin of CvPdf.tsx. Change both together. */
-export const Preview = memo(function Preview({ cv }: { cv: Cv }) {
+export const Preview = memo(function Preview({ cv, letter }: { cv: Cv; letter?: string }) {
   const { theme, data } = cv;
   const m = cvMetrics(cv);
-  const sidebar = cv.templateId === 'sidebar';
+  const sidebar = cv.templateId === 'sidebar' && letter === undefined;
   const sections = getSections(data);
   const contacts = getContacts(data);
   const border = `${pt(theme.borderWidth)} ${theme.borderStyle} ${theme.borderColor}`;
@@ -204,8 +205,8 @@ export const Preview = memo(function Preview({ cv }: { cv: Cv }) {
 
   return (
     <div className="paper-fit" style={{ '--paper-width': m.paper.width } as CSSProperties}>
-      <article className="paper" aria-label="CV preview" style={paper}>
-        {cv.templateId === 'centered' ? (
+      <article className="paper" aria-label={letter === undefined ? 'CV preview' : 'Cover letter preview'} style={paper}>
+        {cv.templateId === 'centered' && letter === undefined ? (
           <CenteredBody cv={cv} />
         ) : sidebar ? (
           <div style={{ display: 'flex', flexDirection: 'row-reverse', minHeight: 'inherit' }}>
@@ -279,7 +280,13 @@ export const Preview = memo(function Preview({ cv }: { cv: Cv }) {
                 </div>
               )}
             </header>
-            {main.map((section, index) => sectionView(section, false, index === 0))}
+            {letter === undefined
+              ? main.map((section, index) => sectionView(section, false, index === 0))
+              : toParagraphs(letter).map((paragraph, index) => (
+                  <p key={index} style={{ marginBottom: pt(m.paragraphGap), whiteSpace: 'pre-wrap' }}>
+                    {paragraph}
+                  </p>
+                ))}
           </div>
         )}
       </article>

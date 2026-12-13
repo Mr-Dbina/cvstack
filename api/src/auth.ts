@@ -57,6 +57,12 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+/** Another tab can switch accounts during a sync. The items of one account must not reach the other. */
+export const requireSameUser = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.req.header('X-User-Id') !== c.var.user.id) return c.json({ error: 'The account changed' }, 401);
+  await next();
+});
+
 async function fetchProfile(env: AppEnv['Bindings'], code: string, redirectUri: string) {
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',

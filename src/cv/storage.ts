@@ -1,10 +1,28 @@
+import type { z } from 'zod';
+import { applicationSchema, type Application } from '../applications/schema';
+import { letterSchema, type CoverLetter } from '../letters/schema';
 import { cvSchema, nextTime, type Cv } from './schema';
 
 const LEGACY_KEY = 'cvstack.cv';
 const STORE = 'items';
 
+/** Everything the user makes. A new kind also needs a path in sync.ts and a table. */
+interface Items {
+  cv: Cv;
+  application: Application;
+  letter: CoverLetter;
+}
+
+export type Kind = keyof Items;
+
+export const SCHEMAS: { [K in Kind]: z.ZodType<Items[K]> } = {
+  cv: cvSchema,
+  application: applicationSchema,
+  letter: letterSchema,
+};
+
 interface StoredItem {
-  kind: 'cv';
+  kind: Kind;
   id: string;
   data: unknown;
   updatedAt: string;
@@ -65,9 +83,9 @@ async function transact<T = void>(mode: IDBTransactionMode, work: (store: IDBObj
 }
 
 /** Passes the stored item to `change` and writes what it returns, in one transaction. */
-const changeItem = (id: string, change: (store: IDBObjectStore, old: StoredItem | undefined) => void) =>
+const changeItem = (kind: Kind, id: string, change: (store: IDBObjectStore, old: StoredItem | undefined) => void) =>
   transact('readwrite', (store) => {
-    const request: IDBRequest<StoredItem | undefined> = store.get(['cv', id]);
+    const request: IDBRequest<StoredItem | undefined> = store.get([kind, id]);
     request.onsuccess = () => change(store, request.result);
   });
 
@@ -77,7 +95,7 @@ export async function getAccount(): Promise<Account | null> {
 }
 
 /**
- * Signing in gives the guest CVs to the account. CVs of any other account leave the device,
+ * Signing in gives the guest items to the account. Items of any other account leave the device,
  * except changes the server has not seen. Those stay hidden until that account signs in again.
  */
 export const setAccount = (account: Account | null) =>
@@ -87,43 +105,43 @@ export const setAccount = (account: Account | null) =>
     const request: IDBRequest<(StoredItem | AccountItem)[]> = store.getAll();
     request.onsuccess = () => {
       for (const item of request.result) {
-        if (item.kind !== 'cv') continue;
+        if (item.kind === 'account') continue;
         if (item.owner === null) {
           if (account) store.put({ ...item, owner: account.id, dirty: true });
         } else if (item.owner !== account?.id && !item.dirty) {
-          store.delete(['cv', item.id]);
+          store.delete([item.kind, item.id]);
         }
       }
     };
   });
 
-/** Every CV of the account on this device, with the deleted ones. */
-export async function listItems(owner: string) {
+/** Every item of one kind that the account has on this device, with the deleted ones. */
+export async function listItems(kind: Kind, owner: string) {
   const items = await transact<(StoredItem | AccountItem)[]>('readonly', (store) => store.getAll());
-  return items.filter((item) => item.kind === 'cv').filter((item) => item.owner === owner);
+  return items.filter((item) => item.kind !== 'account').filter((item) => item.kind === kind && item.owner === owner);
 }
 
-/** Stores the server's version unless this device has a newer one. A null `cv` was deleted on another device. */
-export const applyRemote = (owner: string, id: string, updatedAt: string, cv: Cv | null) =>
-  changeItem(id, (store, old) => {
+/** Stores the server's version unless this device has a newer one. A null `data` was deleted on another device. */
+export const applyRemote = <K extends Kind>(kind: K, owner: string, id: string, updatedAt: string, data: Items[K] | null) =>
+  changeItem(kind, id, (store, old) => {
     if (old && old.updatedAt >= updatedAt) return;
-    if (cv) store.put({ ...toItem(cv, owner), dirty: false });
-    else store.delete(['cv', id]);
+    if (data) store.put({ ...toItem(kind, data, owner), dirty: false });
+    else store.delete([kind, id]);
   });
 
 /** Does nothing when the item changed while it was being sent. */
-export const markSynced = (id: string, updatedAt: string) =>
-  changeItem(id, (store, old) => {
+export const markSynced = (kind: Kind, id: string, updatedAt: string) =>
+  changeItem(kind, id, (store, old) => {
     if (old?.updatedAt !== updatedAt) return;
-    if (old.deleted) store.delete(['cv', id]);
+    if (old.deleted) store.delete([kind, id]);
     else store.put({ ...old, dirty: false });
   });
 
-const toItem = (cv: Cv, owner: string | null): StoredItem => ({
-  kind: 'cv',
-  id: cv.id,
-  data: cv,
-  updatedAt: cv.updatedAt,
+const toItem = <K extends Kind>(kind: K, data: Items[K], owner: string | null): StoredItem => ({
+  kind,
+  id: data.id,
+  data,
+  updatedAt: data.updatedAt,
   owner,
   dirty: true,
   deleted: false,
@@ -142,6 +160,20 @@ function readLegacyCv(storage: Storage): Cv | null {
   }
 }
 
+/** The items of one kind that the current account, or the guest, can see. Throws when the browser blocks storage. */
+async function readItems<K extends Kind>(kind: K): Promise<{ items: Items[K][]; account: Account | null }> {
+  const all = await transact<(StoredItem | AccountItem)[]>('readonly', (store) => store.getAll());
+  const account = all.find((item) => item.kind === 'account')?.account ?? null;
+  const items = all.flatMap((item) => {
+    if (item.kind !== kind || item.deleted || (item.owner !== null && item.owner !== account?.id)) return [];
+    const result = SCHEMAS[kind].safeParse(item.data);
+    return result.success ? [result.data] : [];
+  });
+  return { items, account };
+}
+
+export const loadItems = async <K extends Kind>(kind: K) => (await readItems(kind)).items;
+
 /** `available` is false when the browser blocks storage, so nothing can be saved. */
 export async function loadCvs(getStorage = () => localStorage): Promise<{ cvs: Cv[]; account: Account | null; available: boolean }> {
   let legacy: Cv | null = null;
@@ -154,37 +186,34 @@ export async function loadCvs(getStorage = () => localStorage): Promise<{ cvs: C
     if (legacy) {
       const cv = legacy;
       // An existing item is newer than the old copy, so it stays.
-      await changeItem(cv.id, (store, old) => void (old ?? store.put(toItem(cv, null))));
+      await changeItem('cv', cv.id, (store, old) => void (old ?? store.put(toItem('cv', cv, null))));
       getStorage().removeItem(LEGACY_KEY);
     }
-    const items = await transact<(StoredItem | AccountItem)[]>('readonly', (store) => store.getAll());
-    const account = items.find((item) => item.kind === 'account')?.account ?? null;
-    const cvs = items.flatMap((item) => {
-      if (item.kind !== 'cv' || item.deleted || (item.owner !== null && item.owner !== account?.id)) return [];
-      const result = cvSchema.safeParse(item.data);
-      return result.success ? [result.data] : [];
-    });
+    const { items: cvs, account } = await readItems('cv');
     return { cvs, account, available: true };
   } catch {
     return { cvs: legacy ? [legacy] : [], account: null, available: false };
   }
 }
 
-export const saveCv = (cv: Cv) =>
-  changeItem(cv.id, (store, old) => {
+export const saveItem = <K extends Kind>(kind: K, data: Items[K]) =>
+  changeItem(kind, data.id, (store, old) => {
     if (old) {
-      store.put(toItem(cv, old.owner));
+      store.put(toItem(kind, data, old.owner));
       return;
     }
     const request: IDBRequest<AccountItem | undefined> = store.get(ACCOUNT_KEY);
-    request.onsuccess = () => store.put(toItem(cv, request.result?.account.id ?? null));
+    request.onsuccess = () => store.put(toItem(kind, data, request.result?.account.id ?? null));
   });
 
-export const deleteCv = (id: string) =>
-  changeItem(id, (store, old) => {
+export const deleteItem = (kind: Kind, id: string) =>
+  changeItem(kind, id, (store, old) => {
     if (old?.owner) {
       store.put({ ...old, data: null, updatedAt: nextTime(old.updatedAt), dirty: true, deleted: true });
     } else {
-      store.delete(['cv', id]);
+      store.delete([kind, id]);
     }
   });
+
+export const saveCv = (cv: Cv) => saveItem('cv', cv);
+export const deleteCv = (id: string) => deleteItem('cv', id);

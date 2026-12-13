@@ -1,33 +1,13 @@
 import { ArrowLeft, Download } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { SaveState } from '../App';
 import { nextTime, type Cv } from '../cv/schema';
-import { unsupportedCharacters } from '../cv/sections';
 import { SaveNotice } from '../SaveNotice';
 import { Preview } from '../templates/Preview';
 import { CvForm } from './CvForm';
 import { PhotoField } from './PhotoField';
 import { StylePanel } from './StylePanel';
-
-let fontsRegistered = false;
-
-/** The PDF library is large, so it loads after the editor is on screen. */
-async function renderPdf(cv: Cv) {
-  const module = await import('../templates/CvPdf');
-  if (!fontsRegistered) {
-    module.registerPdfFonts();
-    fontsRegistered = true;
-  }
-  return module.renderPdf(cv);
-}
-
-function download(blob: Blob, name: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `${name.replace(/[\\/:*?"<>|]/g, '').trim() || 'CV'}.pdf`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
+import { PageCount, PdfNotices, usePdf } from './usePdf';
 
 const TABS = [
   ['edit', 'Edit'],
@@ -35,7 +15,7 @@ const TABS = [
   ['preview', 'Preview'],
 ] as const;
 
-const SAVE_LABELS: Record<SaveState, string> = {
+export const SAVE_LABELS: Record<SaveState, string> = {
   saved: 'Saved on this device',
   saving: 'Saving',
   failed: 'Not saved',
@@ -50,39 +30,12 @@ interface Props {
 
 export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('edit');
-  const [pageCount, setPageCount] = useState<number | null>(null);
-  const [fit, setFit] = useState(1);
-  const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const pdf = usePdf(cv, cv.data.fullName.trim() ? `${cv.data.fullName} CV` : cv.title);
+  const { fit, exporting, exportPdf } = pdf;
   // The preview uses the PDF's fitted size. The saved CV keeps the chosen one.
   const fittedCv = useMemo(() => ({ ...cv, theme: { ...cv.theme, scale: cv.theme.scale * fit } }), [cv, fit]);
-  const unsupported = unsupportedCharacters(cv.data);
-
-  useEffect(() => {
-    let stale = false;
-    const timer = setTimeout(async () => {
-      const result = await renderPdf(cv).catch(() => null);
-      if (stale) return;
-      setPageCount(result?.pageCount ?? null);
-      if (result) setFit(result.fit);
-    }, 800);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [cv]);
 
   const update = (next: Cv) => onChange({ ...next, updatedAt: nextTime(next.updatedAt) });
-
-  const exportPdf = async () => {
-    setExporting('busy');
-    try {
-      const { blob } = await renderPdf(cv);
-      download(blob, cv.data.fullName.trim() ? `${cv.data.fullName} CV` : cv.title);
-      setExporting('idle');
-    } catch {
-      setExporting('failed');
-    }
-  };
 
   return (
     <div className="editor" data-tab={tab}>
@@ -107,19 +60,7 @@ export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
       </header>
 
       {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
-      {exporting === 'failed' && (
-        <div className="notice" role="alert">
-          <p>The PDF could not be created. Check your connection and try again.</p>
-          <button type="button" className="button" onClick={exportPdf}>
-            Try again
-          </button>
-        </div>
-      )}
-      {unsupported.length > 0 && (
-        <div className="notice" role="status">
-          <p>The PDF cannot print these characters, so replace them: {unsupported.slice(0, 10).join(' ')}</p>
-        </div>
-      )}
+      <PdfNotices pdf={pdf} content={cv.data} />
 
       <nav className="tabs" aria-label="Editor views">
         {TABS.map(([key, label]) => (
@@ -143,12 +84,7 @@ export function Editor({ cv, onChange, saveState, onRetrySave }: Props) {
         </div>
         <div className="preview">
           <Preview cv={fittedCv} />
-          <p className="page-count" role="status">
-            {pageCount !== null &&
-              (pageCount > 1
-                ? `Too long for one page, even at the smallest text size. Shorten some entries. The PDF has ${pageCount} pages.`
-                : `1 page in the PDF${fit < 1 ? `, text reduced to ${Math.round(fit * 100)}% to fit` : ''}`)}
-          </p>
+          <PageCount pdf={pdf} advice="Shorten some entries." />
         </div>
       </main>
     </div>

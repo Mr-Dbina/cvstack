@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccountBar, type SyncState } from './AccountBar';
+import { Board } from './applications/Board';
+import type { Application } from './applications/schema';
 import { CvList } from './CvList';
 import { loadDraft, newDraft, storeDraft, type Draft } from './cv/interview';
 import { nextTime, type Cv } from './cv/schema';
-import { deleteCv, loadCvs, saveCv, type Account } from './cv/storage';
-import { signOut, syncCvs } from './cv/sync';
+import { deleteCv, deleteItem, loadCvs, loadItems, saveCv, saveItem, type Account } from './cv/storage';
+import { signOut, syncItems } from './cv/sync';
 import { Editor } from './editor/Editor';
 import { Interview } from './Interview';
+import { LetterEditor } from './letters/LetterEditor';
+import { LetterList } from './letters/LetterList';
+import { blankLetter, type CoverLetter } from './letters/schema';
 import { TemplatePicker } from './TemplatePicker';
+
+/** Items that save on every key press. */
+type Edit = { kind: 'cv'; data: Cv } | { kind: 'letter'; data: CoverLetter };
+
+const storeEdit = (edit: Edit) => (edit.kind === 'cv' ? saveCv(edit.data) : saveItem(edit.kind, edit.data));
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
@@ -25,29 +35,41 @@ const subscribeToHash = (listener: () => void) => {
 export function App() {
   const hash = useSyncExternalStore(subscribeToHash, () => location.hash);
   const [cvs, setCvs] = useState<Cv[] | null>(null);
+  const [letters, setLetters] = useState<CoverLetter[]>([]);
+  /** Not in the list or on the disk until its first edit. */
+  const newLetter = useRef<CoverLetter>(undefined);
+  const [applications, setApplications] = useState<Application[]>([]);
   const [saveState, setSaveState] = useState<SaveState>('saved');
-  /** The newest version of each CV that is not written yet. */
-  const unsaved = useRef(new Map<string, Cv>());
+  /** The newest version of each CV and cover letter that is not written yet. */
+  const unsaved = useRef(new Map<string, Edit>());
   const [draft, setDraft] = useState(loadDraft);
   const [account, setAccount] = useState<Account | null>(null);
   const [syncState, setSyncState] = useState<SyncState>('guest');
-  /** Counts changes to the CVs, so a reload can tell that its result is old. */
+  /** Counts changes to the CVs and cover letters, so a reload can tell that its result is old. */
   const changes = useRef(0);
   const syncing = useRef<Promise<SyncState> | null>(null);
   const syncAgain = useRef(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  /** The board shows only what is on the disk, so it has no unsaved changes to keep. */
+  const reloadApplications = async () => setApplications(await loadItems('application'));
+
   const reload = async () => {
     let before: number;
     let result: Awaited<ReturnType<typeof loadCvs>>;
+    let storedLetters: CoverLetter[];
     do {
       before = changes.current;
       result = await loadCvs();
+      if (!result.available) return;
+      storedLetters = await loadItems('letter');
     } while (before !== changes.current);
-    if (!result.available) return;
     const pending = [...unsaved.current.values()];
-    setCvs([...pending, ...result.cvs.filter(({ id }) => !unsaved.current.has(id))]);
+    const isSaved = ({ id }: { id: string }) => !unsaved.current.has(id);
+    setCvs([...pending.flatMap((edit) => (edit.kind === 'cv' ? edit.data : [])), ...result.cvs.filter(isSaved)]);
+    setLetters([...pending.flatMap((edit) => (edit.kind === 'letter' ? edit.data : [])), ...storedLetters.filter(isSaved)]);
     setAccount(result.account);
+    await reloadApplications();
   };
 
   /** Runs one sync at a time. A call during a sync makes it run once more. */
@@ -62,7 +84,7 @@ export function App() {
       setSyncState('syncing');
       do {
         syncAgain.current = false;
-        result = await syncCvs().catch(() => 'failed' as const);
+        result = await syncItems().catch(() => 'failed' as const);
       } while (syncAgain.current);
       await reload();
       setSyncState(result);
@@ -79,14 +101,18 @@ export function App() {
 
   useEffect(() => {
     let stale = false;
-    void loadCvs().then((result) => {
+    void loadCvs().then(async (result) => {
+      // Before the first render, so the board and the letters do not show as empty. The sync below reads them again.
+      if (result.available) await reloadApplications().catch(() => {});
+      const storedLetters = result.available ? await loadItems('letter').catch(() => []) : [];
       if (stale) return;
+      setLetters(storedLetters);
       setCvs(result.cvs);
       setAccount(result.account);
       if (result.available) {
         void sync();
       } else {
-        for (const cv of result.cvs) unsaved.current.set(cv.id, cv);
+        for (const cv of result.cvs) unsaved.current.set(cv.id, { kind: 'cv', data: cv });
         setSaveState('failed');
       }
     });
@@ -108,22 +134,33 @@ export function App() {
     };
   }, []);
 
+  const letterRoute = /^#\/letters\/(.+)$/.exec(hash)?.[1];
+  if (letterRoute !== 'new') newLetter.current = undefined;
+  else if (cvs && !newLetter.current) {
+    const [newest] = [...cvs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    newLetter.current = blankLetter(newest?.id ?? '');
+  }
+  const openLetter = letterRoute === 'new' ? newLetter.current : letters.find(({ id }) => id === letterRoute);
+
+  // The first edit of a new letter changes the address but not the page, so it must not scroll.
+  const page = openLetter?.id ?? hash;
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [hash]);
+  }, [page]);
 
   const changeDraft = (next: Draft | null) => {
     setDraft(next);
     storeDraft(next);
   };
 
-  /** Resolves to false when the browser could not save the CV. */
-  const write = async (cv: Cv) => {
-    unsaved.current.set(cv.id, cv);
+  /** Resolves to false when the browser could not save the item. */
+  const write = async (edit: Edit) => {
+    const { id } = edit.data;
+    unsaved.current.set(id, edit);
     try {
-      await saveCv(cv);
+      await storeEdit(edit);
       changes.current++;
-      if (unsaved.current.get(cv.id) === cv) unsaved.current.delete(cv.id);
+      if (unsaved.current.get(id) === edit) unsaved.current.delete(id);
       if (unsaved.current.size === 0) setSaveState('saved');
       syncSoon();
       return true;
@@ -137,7 +174,15 @@ export function App() {
     changes.current++;
     setCvs((all) => [cv, ...(all ?? []).filter(({ id }) => id !== cv.id)]);
     setSaveState((state) => (state === 'failed' ? state : 'saving'));
-    return write(cv);
+    return write({ kind: 'cv', data: cv });
+  };
+
+  const saveLetter = (letter: CoverLetter) => {
+    changes.current++;
+    setLetters((all) => [letter, ...all.filter(({ id }) => id !== letter.id)]);
+    setSaveState((state) => (state === 'failed' ? state : 'saving'));
+    void write({ kind: 'letter', data: letter });
+    if (letterRoute === 'new') location.replace(`#/letters/${letter.id}`); // Back goes to the list.
   };
 
   const retry = async () => {
@@ -159,6 +204,42 @@ export function App() {
     unsaved.current.delete(cv.id);
     syncSoon();
     setCvs((all) => all!.filter(({ id }) => id !== cv.id));
+  };
+
+  const removeLetter = async ({ id }: CoverLetter) => {
+    try {
+      await deleteItem('letter', id);
+    } catch {
+      window.alert('The cover letter could not be deleted. Try again.');
+      return;
+    }
+    changes.current++;
+    unsaved.current.delete(id);
+    syncSoon();
+    setLetters((all) => all.filter((letter) => letter.id !== id));
+  };
+
+  const saveApplication = async (application: Application) => {
+    try {
+      await saveItem('application', application);
+      await reloadApplications();
+    } catch {
+      window.alert('The application could not be saved. Try again.');
+      return false;
+    }
+    syncSoon();
+    return true;
+  };
+
+  const removeApplication = async ({ id }: Application) => {
+    try {
+      await deleteItem('application', id);
+      await reloadApplications();
+    } catch {
+      window.alert('The application could not be deleted. Try again.');
+      return;
+    }
+    syncSoon();
   };
 
   const leaveAccount = async () => {
@@ -199,6 +280,50 @@ export function App() {
       />
     );
   }
+  if (openLetter) {
+    return (
+      <LetterEditor
+        key={openLetter.id}
+        letter={openLetter}
+        cvs={cvs}
+        onChange={saveLetter}
+        saveState={saveState}
+        onRetrySave={retry}
+      />
+    );
+  }
+  const accountBar = (
+    <AccountBar
+      account={account}
+      syncState={syncState}
+      signInFailed={signInFailed}
+      onSync={sync}
+      onSignOut={leaveAccount}
+    />
+  );
+  if (hash.startsWith('#/letters')) {
+    return (
+      <LetterList
+        letters={letters}
+        cvs={cvs}
+        onDelete={removeLetter}
+        saveState={saveState}
+        onRetrySave={retry}
+        accountBar={accountBar}
+      />
+    );
+  }
+  if (hash === '#/applications') {
+    return (
+      <Board
+        applications={applications}
+        cvs={cvs}
+        onSave={saveApplication}
+        onDelete={removeApplication}
+        accountBar={accountBar}
+      />
+    );
+  }
   return (
     <CvList
       cvs={cvs}
@@ -206,15 +331,7 @@ export function App() {
       onDelete={remove}
       saveState={saveState}
       onRetrySave={retry}
-      accountBar={
-        <AccountBar
-          account={account}
-          syncState={syncState}
-          signInFailed={signInFailed}
-          onSync={sync}
-          onSignOut={leaveAccount}
-        />
-      }
+      accountBar={accountBar}
     />
   );
 }

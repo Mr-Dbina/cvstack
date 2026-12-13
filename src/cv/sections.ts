@@ -103,7 +103,7 @@ const UNSUPPORTED =
   /[^ -~ -ňŊ-ǃǅ-ɏ̣̀́̃̄̈̉Ḁ-ẛẝ-ẟỲ-ỿ  ​–—‘-‚“-„†•…′″‹›⁄₠-₯₱-₵₸-₺₼-₿ℓ™↑↓−]/gu;
 
 /** Characters the PDF would print wrongly, such as emoji. */
-export const unsupportedCharacters = (data: CvData) => [...new Set(JSON.stringify(data).match(UNSUPPORTED))];
+export const unsupportedCharacters = (data: unknown) => [...new Set(JSON.stringify(data).match(UNSUPPORTED))];
 
 /** Ordered, non-empty sections. Both the preview and the PDF render from this. */
 export function getSections(data: CvData): Section[] {

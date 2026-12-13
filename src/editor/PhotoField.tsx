@@ -50,7 +50,7 @@ function CropDialog({ image, onSave, onClose }: CropDialogProps) {
 
   // Closing before the unmount lets the browser return focus to the upload button.
   return (
-    <dialog ref={dialog} className="crop-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <dialog ref={dialog} className="dialog crop-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Crop your photo</h2>
       <p className="hint">Drag the photo or use the sliders</p>
       <canvas
@@ -77,7 +77,7 @@ function CropDialog({ image, onSave, onClose }: CropDialogProps) {
       {slider('zoom', 'Zoom', 1, 4)}
       {slider('x', 'Left to right', 0, 1, side >= image.width)}
       {slider('y', 'Top to bottom', 0, 1, side >= image.height)}
-      <div className="crop-actions">
+      <div className="dialog-actions">
         <button type="button" className="button" onClick={() => dialog.current!.close()}>
           Cancel
         </button>

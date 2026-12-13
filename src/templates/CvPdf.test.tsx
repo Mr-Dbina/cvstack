@@ -28,8 +28,8 @@ function longCv(templateId: Cv['templateId'], jobs: number): Cv {
   };
 }
 
-async function read(cv: Cv, name: string) {
-  const { blob, pageCount, fit } = await renderPdf(cv);
+async function read(cv: Cv, name: string, letter?: string) {
+  const { blob, pageCount, fit } = await renderPdf(cv, letter);
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (process.env.KEEP_PDF) writeFileSync(`${process.env.KEEP_PDF}/${name}.pdf`, bytes);
   const doc = await getDocument({ data: bytes, verbosity: VerbosityLevel.ERRORS }).promise;
@@ -114,6 +114,29 @@ it.each(FONT_NAMES)('renders accents and the peso sign in %s', async (font) => {
   const name = 'José Peña ₱500 Łódź';
   const { text } = await read({ ...cv, theme: { ...cv.theme, font }, data: { ...cv.data, fullName: name } }, `font-${font}`);
   expect(text).toContain(name);
+});
+
+describe.each(['classic', 'sidebar', 'centered'] as const)('cover letter with a %s CV', (templateId) => {
+  const body = 'Dear Hiring Manager,\n\nI built an order form.\n\nSincerely,\nMariel Santos';
+
+  it('has the CV header and the letter as selectable text, the same as in the preview', async () => {
+    const cv = { ...sampleCv(templateId), paperSize: 'LETTER' as const };
+    const { pages, text, width } = await read(cv, `letter-${templateId}`, body);
+    expect(pages).toHaveLength(1);
+    expect(width).toBe(612);
+    expect(text).toMatch(/^Mariel Santos.*mariel\.santos@example\.com.*Dear Hiring Manager,.*order form\..*Sincerely,.*Mariel Santos/);
+    expect(text).not.toContain('Experience');
+    const preview = renderToStaticMarkup(<Preview cv={cv} letter={body} />).replace(/<[^>]+>/g, '');
+    expect(text.replace(/\s+/g, '')).toBe(preview.replace(/\s+/g, ''));
+  });
+
+  it('shrinks a long letter to one page and loses no text', async () => {
+    const words = Array.from({ length: 1300 }, (_, i) => `w${i}`);
+    const { pages, text, fit } = await read(sampleCv(templateId), `letter-long-${templateId}`, words.join(' '));
+    expect(pages).toHaveLength(1);
+    expect(fit).toBeLessThan(1);
+    expect(words.filter((word) => !text.split(' ').includes(word))).toEqual([]);
+  });
 });
 
 describe('photo', () => {

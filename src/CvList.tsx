@@ -1,9 +1,9 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import type { SaveState } from './App';
-import logo from './assets/cvstack-logo.png';
 import { duplicateCv, nextTime, type Cv } from './cv/schema';
 import { SaveNotice } from './SaveNotice';
+import { SiteHeader } from './SiteHeader';
 import { Preview } from './templates/Preview';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en', { dateStyle: 'medium' });
@@ -34,13 +34,7 @@ export function CvList({ cvs, onSave, onDelete, saveState, onRetrySave, accountB
 
   return (
     <main className="picker">
-      <header className="list-header">
-        <p className="brand">
-          <img src={logo} alt="" width={64} height={64} />
-          CV Stack
-        </p>
-        {accountBar}
-      </header>
+      <SiteHeader current="CVs" accountBar={accountBar} />
       {saveState === 'failed' && <SaveNotice onRetry={onRetrySave} />}
       <div className="picker-head">
         <div>

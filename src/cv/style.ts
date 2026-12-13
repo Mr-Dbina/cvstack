@@ -16,6 +16,7 @@ export function cvMetrics({ theme, paperSize }: Pick<Cv, 'theme' | 'paperSize'>)
     photo: 142, // The width between the side paddings.
     sectionGap: 16,
     entryGap: 9,
+    paragraphGap: 10,
     lineHeight: 1.4,
     name: size(25),
     headline: size(12.5),

@@ -2,6 +2,7 @@ import { Document, Font, Image, Link, Page, pdf, Text, View } from '@react-pdf/r
 import { Fragment, type ReactNode } from 'react';
 import { fontFaces, fontStack } from '../cv/fonts';
 import type { Cv } from '../cv/schema';
+import { toParagraphs } from '../letters/schema';
 import {
   getCenteredContacts,
   getCenteredSections,
@@ -156,10 +157,11 @@ function CenteredBody({ cv, canKeepTogether }: { cv: Cv; canKeepTogether: (entry
   );
 }
 
-function CvDocument({ cv }: { cv: Cv }) {
+/** With a `letter`, the page has the header of the Classic template and the letter in place of the CV sections. */
+function CvDocument({ cv, letter }: { cv: Cv; letter?: string }) {
   const { theme, data } = cv;
   const m = cvMetrics(cv);
-  const sidebar = cv.templateId === 'sidebar';
+  const sidebar = cv.templateId === 'sidebar' && letter === undefined;
   const sections = getSections(data);
   const contacts = getContacts(data);
   const bold = { fontWeight: 700 } as const;
@@ -306,7 +308,7 @@ function CvDocument({ cv }: { cv: Cv }) {
         </View>
       </>
     );
-  } else if (cv.templateId === 'centered') {
+  } else if (cv.templateId === 'centered' && letter === undefined) {
     body = <CenteredBody cv={cv} canKeepTogether={(entry) => canKeepTogether(entry, false)} />;
   } else {
     const boxed = theme.boxBackground.toUpperCase() !== '#FFFFFF';
@@ -334,13 +336,19 @@ function CvDocument({ cv }: { cv: Cv }) {
             </View>
           ) : null}
         </View>
-        {sections.map((section, index) => sectionView(section, false, index === 0))}
+        {letter === undefined
+          ? sections.map((section, index) => sectionView(section, false, index === 0))
+          : toParagraphs(letter).map((paragraph, index) => (
+              <Text key={index} style={{ marginBottom: m.paragraphGap }}>
+                {paragraph}
+              </Text>
+            ))}
       </View>
     );
   }
 
   return (
-    <Document title={cv.title} author={data.fullName} creator="CV Stack" producer="CV Stack">
+    <Document title={letter === undefined ? cv.title : 'Cover letter'} author={data.fullName} creator="CV Stack" producer="CV Stack">
       <Page size={cv.paperSize} style={pageStyle}>
         {body}
       </Page>
@@ -351,25 +359,25 @@ function CvDocument({ cv }: { cv: Cv }) {
 /** Body text is about 7pt here. Smaller is too hard to read. */
 const MIN_SCALE = 0.7;
 
-async function renderAt(cv: Cv, scale: number) {
-  const blob = await pdf(<CvDocument cv={{ ...cv, theme: { ...cv.theme, scale } }} />).toBlob();
+async function renderAt(cv: Cv, scale: number, letter?: string) {
+  const blob = await pdf(<CvDocument cv={{ ...cv, theme: { ...cv.theme, scale } }} letter={letter} />).toBlob();
   const pageCount = (await blob.text()).match(/\/Type \/Page\b/g)?.length ?? 0;
   return { blob, pageCount, fit: scale / cv.theme.scale };
 }
 
-/** Shrinks the text until the CV fits one page, but never below MIN_SCALE. `fit` is the reduction, 1 for none. */
-export async function renderPdf(cv: Cv) {
+/** Shrinks the text until the CV, or its letter, fits one page, but never below MIN_SCALE. `fit` is the reduction, 1 for none. */
+export async function renderPdf(cv: Cv, letter?: string) {
   let high = cv.theme.scale;
-  const full = await renderAt(cv, high);
+  const full = await renderAt(cv, high, letter);
   if (full.pageCount <= 1) return full;
 
   let low = MIN_SCALE;
-  let best = await renderAt(cv, low);
+  let best = await renderAt(cv, low, letter);
   if (best.pageCount > 1) return best;
 
   while (high - low > 0.01) {
     const middle = (low + high) / 2;
-    const result = await renderAt(cv, middle);
+    const result = await renderAt(cv, middle, letter);
     if (result.pageCount > 1) {
       high = middle;
     } else {
