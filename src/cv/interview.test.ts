@@ -74,6 +74,7 @@ it('asks Groq for the strict schema of the CV and returns its data', async () =>
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ status: 'answered', data: { experience: [JOB] } });
   expect(sent.model).toBe('model');
+  expect(sent.reasoning_effort).toBe('low');
   expect(sent.response_format.type).toBe('json_schema');
   expect(sent.response_format.json_schema.strict).toBe(true);
   const job = sent.response_format.json_schema.schema.properties.data.properties.experience.items;
@@ -169,6 +170,15 @@ it('tries again when the JSON is broken and counts one call', async () => {
   groq = broken;
   expect((await ask()).status).toBe(503);
   expect(groqCalls).toBe(3);
+});
+
+it('refuses a reply that was cut off, even when its JSON is valid, and does not try again', async () => {
+  const content = JSON.stringify({ status: 'answered', data: { experience: [JOB] } });
+  groq = () => Response.json({ choices: [{ message: { content }, finish_reason: 'length' }] });
+  const response = await ask();
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: 'ai_unavailable' });
+  expect(groqCalls).toBe(1);
 });
 
 it('starts a new quota on the next UTC day', async () => {
