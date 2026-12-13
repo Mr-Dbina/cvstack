@@ -50,7 +50,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     if (path === '/api/generate/cover-letter') return answer();
     if (!signedIn) return new Response(null, { status: 401 });
-    if (path === '/api/me') return Response.json({ id: 'user-1', email: 'user@example.com' });
+    if (path === '/api/me') return Response.json({ id: 'user-1', email: 'user@example.com', name: 'User' });
     if (!init.method) return Response.json([]);
     sent.push({ method: init.method, path, body: init.body ? JSON.parse(String(init.body)) : null });
     return new Response(null, { status: 204 });

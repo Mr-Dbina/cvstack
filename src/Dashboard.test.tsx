@@ -155,7 +155,7 @@ it('opens the form for a new application from the dashboard', async () => {
   await openApp();
   const main = within(screen.getByRole('main'));
   expect(main.getByRole('link', { name: 'Create new CV' }).getAttribute('href')).toBe('#/cvs/new');
-  expect(main.getByRole('link', { name: 'Create new cover letter' }).getAttribute('href')).toBe('#/letters/new');
+  expect(main.getByRole('link', { name: 'Create cover letter' }).getAttribute('href')).toBe('#/letters/new');
   location.hash = main.getByRole('link', { name: 'Add application' }).getAttribute('href')!;
   await screen.findByRole('dialog', { name: 'Add application' });
   type('Job title', 'Web Intern');

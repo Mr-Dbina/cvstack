@@ -2,7 +2,6 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useId, useRef, type HTMLInputAutoCompleteAttribute } from 'react';
 import { flushSync } from 'react-dom';
 import type { CvData } from '../cv/schema';
-import { setLinkUrl } from '../cv/sections';
 
 interface FieldProps {
   label: string;
@@ -10,15 +9,17 @@ interface FieldProps {
   onChange: (value: string) => void;
   multiline?: boolean;
   hint?: string;
+  placeholder?: string;
   type?: 'email' | 'tel' | 'text';
   autoComplete?: HTMLInputAutoCompleteAttribute;
 }
 
-function Field({ label, value, onChange, multiline, hint, type = 'text', autoComplete = 'off' }: FieldProps) {
+function Field({ label, value, onChange, multiline, hint, placeholder, type = 'text', autoComplete = 'off' }: FieldProps) {
   const id = useId();
   const shared = {
     id,
     value,
+    placeholder,
     'aria-describedby': hint ? `${id}-hint` : undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
   };
@@ -41,7 +42,7 @@ interface ListSpec {
   key: ListKey;
   title: string;
   noun: string;
-  fields: { name: string; label: string; multiline?: boolean; hint?: string }[];
+  fields: { name: string; label: string; multiline?: boolean; hint?: string; placeholder?: string }[];
 }
 
 const LINES_HINT = 'Put each point on its own line';
@@ -52,8 +53,8 @@ const LISTS: ListSpec[] = [
     title: 'Links',
     noun: 'link',
     fields: [
-      { name: 'url', label: 'Link', hint: 'Paste your link and the name fills itself in' },
-      { name: 'label', label: 'Name' },
+      { name: 'url', label: 'Link', placeholder: 'https://facebook.com/yourprofile' },
+      { name: 'label', label: 'Name', placeholder: 'Facebook' },
     ],
   },
   {
@@ -139,11 +140,6 @@ function ListEditor({ spec, items, onChange }: { spec: ListSpec; items: Item[]; 
     );
   };
 
-  const edit = (item: Item, name: string, value: string): Item =>
-    spec.key === 'links' && name === 'url'
-      ? setLinkUrl(item as Item & CvData['links'][number], value)
-      : { ...item, [name]: value };
-
   return (
     <section className="form-section">
       <h2>{spec.title}</h2>
@@ -160,7 +156,7 @@ function ListEditor({ spec, items, onChange }: { spec: ListSpec; items: Item[]; 
                     {...field}
                     value={item[name] ?? ''}
                     onChange={(value) =>
-                      onChange(items.map((other) => (other.id === item.id ? edit(other, name, value) : other)))
+                      onChange(items.map((other) => (other.id === item.id ? { ...other, [name]: value } : other)))
                     }
                   />
                 ))}

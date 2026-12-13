@@ -207,7 +207,7 @@ it('fills simple answers without the AI', () => {
   expect(named).toMatchObject({ step: 'headline', input: '' });
   expect(answerDirectly(at('skills', 'PHP, SQL\nCSS,')).cv.data.skills.map(({ name }) => name)).toEqual(['PHP', 'SQL', 'CSS']);
   const links = answerDirectly(at('links', 'my github is github.com/ana, and ana@example.com.')).cv.data.links;
-  expect(links).toEqual([{ id: expect.any(String), label: 'GitHub', url: 'github.com/ana' }]);
+  expect(links).toEqual([{ id: expect.any(String), label: '', url: 'github.com/ana' }]);
 });
 
 it('merges a reply, and asks again when it is unclear', () => {

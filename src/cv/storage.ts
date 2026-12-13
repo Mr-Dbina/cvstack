@@ -37,6 +37,8 @@ interface StoredItem {
 export interface Account {
   id: string;
   email: string;
+  /** Missing on devices that signed in before the app stored it, until their next sync. */
+  name?: string;
 }
 
 /** The signed-in account. In the same store as the items, so one transaction can use both. */
@@ -114,6 +116,21 @@ export const setAccount = (account: Account | null) =>
       }
     };
   });
+
+/** Removes a deleted account from this device with all its items. Unsent changes of other accounts stay. */
+export async function forgetAccount(id: string) {
+  await transact('readwrite', (store) => {
+    store.delete(ACCOUNT_KEY);
+    const request: IDBRequest<(StoredItem | AccountItem)[]> = store.getAll();
+    request.onsuccess = () => {
+      for (const item of request.result) {
+        if (item.kind !== 'account' && item.owner === id) store.delete([item.kind, item.id]);
+      }
+    };
+  });
+  // The single CV of older versions, and its backups.
+  for (const key of Object.keys(localStorage)) if (key.startsWith(LEGACY_KEY)) localStorage.removeItem(key);
+}
 
 /** Every item of one kind that the account has on this device, with the deleted ones. */
 export async function listItems(kind: Kind, owner: string) {

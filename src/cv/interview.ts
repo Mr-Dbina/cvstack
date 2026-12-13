@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cvDataSchema, cvSchema, emptyCv, type Cv, type CvData, type TemplateId } from './schema';
-import { safeHref, setLinkUrl } from './sections';
+import { safeHref } from './sections';
 
 export const MAX_ANSWER = 2000;
 
@@ -109,7 +109,7 @@ const parseLinks = (text: string) =>
     .split(/[\s,;]+/)
     .map((part) => part.replace(/[.)]+$/, ''))
     .filter((part) => safeHref(part) && !/^[^/]+@/.test(part))
-    .map((url) => setLinkUrl({ id: crypto.randomUUID(), label: '', url: '' }, url));
+    .map((url) => ({ id: crypto.randomUUID(), label: '', url }));
 
 const parseSkills = (text: string) =>
   text

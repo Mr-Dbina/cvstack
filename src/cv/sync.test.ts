@@ -48,7 +48,7 @@ const newDevice = async () => {
   vi.stubGlobal('indexedDB', database);
   vi.resetModules(); // The storage module keeps its database connection.
   const storage = await import('./storage');
-  const { syncItems, signOut } = await import('./sync');
+  const { syncItems, signOut, deleteAccount } = await import('./sync');
   const use = <Args extends unknown[], T>(work: (...args: Args) => Promise<T>) =>
     async (...args: Args) => {
       cookies = jar;
@@ -59,6 +59,8 @@ const newDevice = async () => {
     signIn: use(signIn),
     signOut: use(signOut),
     sync: use(syncItems),
+    deleteAccount: use(async () => deleteAccount((await storage.getAccount())!)),
+    account: use(storage.getAccount),
     call: use(call),
     save: use(storage.saveCv),
     remove: use(storage.deleteCv),
@@ -97,7 +99,7 @@ const photoKeys = async () => (await env.PHOTOS.list()).objects.map(({ key }) =>
 beforeAll(async () => {
   platform = await getPlatformProxy<AppEnv['Bindings']>({ persist: false });
   env = { ...platform.env, GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' };
-  const sql = ['0001_accounts_and_cvs', '0003_applications', '0004_cover_letters']
+  const sql = ['0001_accounts_and_cvs', '0002_ai_usage', '0003_applications', '0004_cover_letters']
     .map((name) => readFileSync(`api/migrations/${name}.sql`, 'utf8').replace(/--.*/g, ''))
     .join('');
   await env.DB.batch(sql.split(';').filter((part) => part.trim()).map((part) => env.DB.prepare(part)));
@@ -475,4 +477,113 @@ it('keeps cover letters private and deletes them with their user', async () => {
 
   await env.DB.exec("DELETE FROM users WHERE google_sub = 'ana'");
   expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM cover_letters').first('n')).toBe(0);
+});
+
+it('says why a sync failed', async () => {
+  const laptop = await newDevice();
+  await laptop.signIn('ana');
+  const reasons = async () => {
+    const problems: string[] = [];
+    await laptop.sync((reason) => problems.push(reason)).catch(() => {});
+    return problems;
+  };
+  expect(await reasons()).toEqual([]);
+  online = false;
+  expect(await reasons()).toEqual(['The server did not answer. Check your connection.']);
+  const breakPath = (path: string, status: number) =>
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
+      input.startsWith(path) ? new Response(null, { status }) : call(input, init),
+    );
+  breakPath('/api/me', 500);
+  expect(await reasons()).toEqual(['The server is not available (error 500).']);
+  // What a server from before the cover letters answers.
+  breakPath('/api/cover-letters', 404);
+  expect(await reasons()).toEqual(['Some cover letters did not sync (error 404).']);
+});
+
+it('gives up on a server that never answers', async () => {
+  const laptop = await newDevice();
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort());
+  vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise((_resolve, reject) => {
+    if (init.signal!.aborted) reject(init.signal!.reason);
+  }));
+  await expect(laptop.sync()).rejects.toThrow();
+  vi.restoreAllMocks();
+});
+
+it('deletes an account with everything in it, and nothing of other accounts', async () => {
+  const stored = new Map<string, string>();
+  const tables = ['users', 'sessions', 'cvs', 'cover_letters', 'applications', 'ai_usage'];
+  const count = async () =>
+    Promise.all(tables.map((table) => env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n')));
+  const fill = async (device: Awaited<ReturnType<typeof newDevice>>, name: string) => {
+    await device.signIn(name);
+    await device.save({ ...emptyCv('sidebar'), photo: PHOTO });
+    await device.saveLetter(blankLetter(''));
+    await device.saveApplication(newApplication());
+    expect(await device.sync()).toBe('synced');
+    const { id } = (await device.account())!;
+    await env.DB.prepare("INSERT INTO ai_usage VALUES ('2026-12-13', ?, 1)").bind(`user:${id}`).run();
+    return id;
+  };
+  await env.DB.exec('DELETE FROM ai_usage');
+  const ben = await newDevice();
+  const benId = await fill(ben, 'ben');
+  const laptop = await newDevice();
+  await fill(laptop, 'ana');
+  const phone = await newDevice();
+  await phone.signIn('ana');
+  await phone.sync();
+  expect(await count()).toEqual([2, 3, 2, 2, 2, 2]);
+  expect(await photoKeys()).toHaveLength(2);
+
+  // Deleted items and unsent changes go too.
+  await laptop.save(emptyCv('classic'));
+  stored.set('cvstack.cv.backup-1', 'old').set('other', 'kept');
+  vi.stubGlobal('localStorage', Object.defineProperty(Object.fromEntries(stored), 'removeItem', {
+    value(this: Record<string, string>, key: string) {
+      delete this[key];
+    },
+  }));
+  expect(await laptop.deleteAccount()).toBeNull();
+  expect(Object.keys(localStorage)).toEqual(['other']);
+  expect(await count()).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(await photoKeys()).toEqual([expect.stringMatching(`^${benId}/`)]);
+  expect(laptop.cookies.size).toBe(0);
+  expect(await laptop.account()).toBeNull();
+  expect([await laptop.cvs(), await laptop.letters(), await laptop.applications()]).toEqual([[], [], []]);
+  expect(await laptop.sync()).toBe('guest');
+  expect(await phone.sync()).toBe('expired');
+
+  // Signing in again starts an empty account.
+  await laptop.signIn('ana');
+  expect(await laptop.sync()).toBe('synced');
+  expect(await laptop.cvs()).toEqual([]);
+});
+
+it('keeps the account and the device when the deletion fails', async () => {
+  const laptop = await newDevice();
+  await laptop.signIn('ana');
+  const cv = { ...emptyCv('sidebar'), photo: PHOTO };
+  await laptop.save(cv);
+  await laptop.sync();
+  const users = () => env.DB.prepare('SELECT COUNT(*) AS n FROM users').first('n');
+
+  expect((await laptop.call('/api/me', { method: 'DELETE' })).status).toBe(401);
+  expect((await laptop.call('/api/me', { method: 'DELETE', headers: { 'X-User-Id': 'someone-else' } })).status).toBe(401);
+  online = false;
+  expect(await laptop.deleteAccount()).toMatch(/could not be deleted/);
+  online = true;
+  const { PHOTOS } = env;
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+  env.PHOTOS = { list: () => Promise.reject(new Error('R2 is down')) } as unknown as typeof PHOTOS;
+  expect(await laptop.deleteAccount()).toMatch(/could not be deleted/);
+  env.PHOTOS = PHOTOS;
+  expect(await users()).toBe(1);
+  expect(await laptop.cvs()).toEqual([cv]);
+
+  await env.DB.exec('UPDATE sessions SET expires_at = 0');
+  expect(await laptop.deleteAccount()).toMatch(/Sign in again/);
+  expect(await users()).toBe(1);
+  expect(await laptop.cvs()).toEqual([cv]);
 });

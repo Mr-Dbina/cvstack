@@ -63,6 +63,15 @@ export const requireSameUser = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+async function deletePhotos(env: AppEnv['Bindings'], userId: string) {
+  for (let more = true; more; ) {
+    // Starts at the top again each time, because the keys of the last round are gone.
+    const { objects, truncated } = await env.PHOTOS.list({ prefix: `${userId}/` });
+    if (objects.length) await env.PHOTOS.delete(objects.map(({ key }) => key));
+    more = truncated;
+  }
+}
+
 async function fetchProfile(env: AppEnv['Bindings'], code: string, redirectUri: string) {
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -138,4 +147,18 @@ export const auth = new Hono<AppEnv>()
     deleteCookie(c, SESSION_COOKIE, COOKIE);
     return c.body(null, 204);
   })
-  .get('/api/me', requireUser, (c) => c.json(c.var.user));
+  .get('/api/me', requireUser, (c) => c.json(c.var.user))
+  .delete('/api/me', requireUser, requireSameUser, async (c) => {
+    const { id } = c.var.user;
+    // The photos go first. If that fails, the account is still there and the user can try again.
+    await deletePhotos(c.env, id);
+    // Sessions, CVs, cover letters and applications go with their user.
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM ai_usage WHERE subject = ?').bind(`user:${id}`),
+      c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
+    ]);
+    // Another device can upload a photo while this runs.
+    await deletePhotos(c.env, id).catch((error) => console.error('Photos of a deleted account are left', error));
+    deleteCookie(c, SESSION_COOKIE, COOKIE);
+    return c.body(null, 204);
+  });

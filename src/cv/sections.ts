@@ -47,43 +47,6 @@ export function safeHref(raw: string): string | undefined {
   return isWeb && url.hostname.includes('.') ? url.href : undefined;
 }
 
-const PLATFORMS: Record<string, string> = {
-  'facebook.com': 'Facebook',
-  'fb.com': 'Facebook',
-  'linkedin.com': 'LinkedIn',
-  'github.com': 'GitHub',
-  'gitlab.com': 'GitLab',
-  'instagram.com': 'Instagram',
-  'x.com': 'X',
-  'twitter.com': 'X',
-  'youtube.com': 'YouTube',
-  'youtu.be': 'YouTube',
-  'tiktok.com': 'TikTok',
-  'behance.net': 'Behance',
-  'dribbble.com': 'Dribbble',
-  'medium.com': 'Medium',
-  'stackoverflow.com': 'Stack Overflow',
-  'threads.net': 'Threads',
-  'threads.com': 'Threads',
-  'wa.me': 'WhatsApp',
-  't.me': 'Telegram',
-};
-
-/** The platform a web address belongs to, "Website" for other sites, empty when it is not a web address. */
-export function linkName(url: string): string {
-  const href = safeHref(url);
-  const host = href && new URL(href).hostname;
-  if (!host) return '';
-  const domain = Object.keys(PLATFORMS).find((known) => host === known || host.endsWith(`.${known}`));
-  return domain ? PLATFORMS[domain]! : 'Website';
-}
-
-/** Names the link after its platform, unless the user typed their own name. */
-export function setLinkUrl<T extends { label: string; url: string }>(link: T, url: string): T {
-  const automatic = !link.label.trim() || link.label === linkName(link.url);
-  return { ...link, url, label: automatic ? linkName(url) : link.label };
-}
-
 export function getContacts(data: CvData): Contact[] {
   const email = data.email.trim();
   return [

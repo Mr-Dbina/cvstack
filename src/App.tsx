@@ -6,7 +6,7 @@ import { CvList } from './CvList';
 import { loadDraft, newDraft, storeDraft, type Draft } from './cv/interview';
 import { nextTime, type Cv } from './cv/schema';
 import { deleteCv, deleteItem, loadCvs, loadItems, saveCv, saveItem, type Account } from './cv/storage';
-import { signOut, syncItems } from './cv/sync';
+import { deleteAccount, signOut, syncItems } from './cv/sync';
 import { Dashboard } from './Dashboard';
 import { Editor } from './editor/Editor';
 import { Interview } from './Interview';
@@ -51,6 +51,8 @@ export function App() {
   const [draft, setDraft] = useState(loadDraft);
   const [account, setAccount] = useState<Account | null>(null);
   const [syncState, setSyncState] = useState<SyncState>('guest');
+  /** Why the last sync failed. */
+  const [syncProblem, setSyncProblem] = useState('');
   /** Counts changes to the CVs and cover letters, so a reload can tell that its result is old. */
   const changes = useRef(0);
   const syncing = useRef<Promise<SyncState> | null>(null);
@@ -87,12 +89,15 @@ export function App() {
     }
     const run = async () => {
       let result: SyncState;
+      let problems: string[];
       setSyncState('syncing');
       do {
         syncAgain.current = false;
-        result = await syncItems().catch(() => 'failed' as const);
+        problems = [];
+        result = await syncItems((reason) => problems.push(reason)).catch(() => 'failed' as const);
       } while (syncAgain.current);
       await reload();
+      setSyncProblem(problems.join(' ') || 'The sync stopped before it finished.');
       setSyncState(result);
       return result;
     };
@@ -264,6 +269,23 @@ export function App() {
     setSyncState('guest');
   };
 
+  /** Resolves to what went wrong, null when the account is gone. */
+  const removeAccount = async () => {
+    clearTimeout(syncTimer.current);
+    await syncing.current?.catch(() => {});
+    const deleting = deleteAccount(account!);
+    // Holds back other syncs, because one that has just started could put the account back on this device.
+    syncing.current = deleting.then(() => 'guest' as const).finally(() => (syncing.current = null));
+    const problem = await deleting;
+    if (problem) return problem;
+    unsaved.current.clear();
+    changes.current++;
+    changeDraft(null);
+    await reload();
+    setSyncState('guest');
+    return null;
+  };
+
   if (!cvs) return null;
 
   const renderPage = () => {
@@ -333,7 +355,9 @@ export function App() {
         />
       );
     }
-    if (hash === '#/settings') return <Settings account={account} />;
+    if (hash === '#/settings') {
+      return <Settings account={account} syncState={syncState} syncProblem={syncProblem} onDelete={removeAccount} />;
+    }
     return (
       <Dashboard
         cvs={cvs}
@@ -353,6 +377,7 @@ export function App() {
           <AccountBar
             account={account}
             syncState={syncState}
+            syncProblem={syncProblem}
             signInFailed={signInFailed}
             onSync={sync}
             onSignOut={leaveAccount}

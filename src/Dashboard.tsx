@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, Gift, Heart, MessageSquare, PartyPopper, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SaveState } from './App';
 import { STATUS_LABELS, STATUSES, type Application } from './applications/schema';
@@ -7,6 +7,15 @@ import { paperFor } from './letters/LetterEditor';
 import { letterName, type CoverLetter } from './letters/schema';
 import { SaveNotice } from './SaveNotice';
 import { Preview } from './templates/Preview';
+
+const STATUS_ICONS = {
+  favourites: Heart,
+  applied: CircleCheck,
+  interview: MessageSquare,
+  offer: Gift,
+  rejected: CircleX,
+  hired: PartyPopper,
+};
 
 const RECENT = 3;
 
@@ -48,14 +57,14 @@ export function Dashboard({ cvs, letters, applications, saveState, onRetrySave }
           <h1>Dashboard</h1>
           <p>{isNew ? 'Start with your first CV' : 'Pick up where you left off'}</p>
         </div>
-        <div className="actions">
+        <div className="actions dashboard-actions">
           <a className="button primary" href="#/cvs/new">
             <Plus aria-hidden /> Create new CV
           </a>
           {!isNew && (
             <>
               <a className="button" href="#/letters/new">
-                <Plus aria-hidden /> Create new cover letter
+                <Plus aria-hidden /> Create cover letter
               </a>
               <a className="button" href="#/applications/new">
                 <Plus aria-hidden /> Add application
@@ -69,21 +78,29 @@ export function Dashboard({ cvs, letters, applications, saveState, onRetrySave }
           <section className="dashboard-section" aria-labelledby="dashboard-applications">
             <div className="section-head">
               <h2 id="dashboard-applications">Applications</h2>
-              <a href="#/applications">Open board</a>
+              <a href="#/applications">
+                Open board <ArrowRight aria-hidden />
+              </a>
             </div>
             <ul className="counts">
-              {STATUSES.map((status) => (
-                <li key={status}>
-                  {STATUS_LABELS[status]}{' '}
-                  <strong>{applications.filter((application) => application.status === status).length}</strong>
-                </li>
-              ))}
+              {STATUSES.map((status) => {
+                const Icon = STATUS_ICONS[status];
+                return (
+                  <li key={status}>
+                    {STATUS_LABELS[status]}{' '}
+                    <strong>{applications.filter((application) => application.status === status).length}</strong>
+                    <Icon aria-hidden />
+                  </li>
+                );
+              })}
             </ul>
           </section>
           <section className="dashboard-section" aria-labelledby="dashboard-cvs">
             <div className="section-head">
               <h2 id="dashboard-cvs">Recent CVs</h2>
-              <a href="#/cvs">All CVs</a>
+              <a href="#/cvs">
+                All CVs <ArrowRight aria-hidden />
+              </a>
             </div>
             {!cvs.length && <p>You have no CVs yet</p>}
             <ul className="recent">
@@ -93,7 +110,9 @@ export function Dashboard({ cvs, letters, applications, saveState, onRetrySave }
           <section className="dashboard-section" aria-labelledby="dashboard-letters">
             <div className="section-head">
               <h2 id="dashboard-letters">Recent cover letters</h2>
-              <a href="#/letters">All cover letters</a>
+              <a href="#/letters">
+                All cover letters <ArrowRight aria-hidden />
+              </a>
             </div>
             {!letters.length && <p>You have no cover letters yet</p>}
             <ul className="recent">
