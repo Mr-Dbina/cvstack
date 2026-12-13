@@ -1,5 +1,5 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import { Buffer } from 'node:buffer';
@@ -66,7 +66,12 @@ async function fetchProfile(env: AppEnv['Bindings'], code: string, redirectUri: 
   return profileSchema.parse(JSON.parse(Buffer.from(id_token.split('.')[1] ?? '', 'base64url').toString()));
 }
 
-const redirectUri = (url: string) => new URL(GOOGLE_CALLBACK_PATH, url).href;
+// Vercel proxies /api to this Worker, so the request URL has the Worker's host. The cookies belong to the site's host.
+// A forged header is harmless, because Google only accepts registered redirect URIs.
+const redirectUri = (c: Context<AppEnv>) => {
+  const host = c.req.header('X-Forwarded-Host');
+  return new URL(GOOGLE_CALLBACK_PATH, host ? `https://${host}` : c.req.url).href;
+};
 
 export const auth = new Hono<AppEnv>()
   .get('/api/auth/google', (c) => {
@@ -74,7 +79,7 @@ export const auth = new Hono<AppEnv>()
     setCookie(c, STATE_COOKIE, state, { ...COOKIE, maxAge: 600 });
     const query = new URLSearchParams({
       client_id: c.env.GOOGLE_CLIENT_ID,
-      redirect_uri: redirectUri(c.req.url),
+      redirect_uri: redirectUri(c),
       response_type: 'code',
       scope: 'openid email profile',
       state,
@@ -89,7 +94,7 @@ export const auth = new Hono<AppEnv>()
     // Also the path for a cancelled sign-in, which has no code.
     if (!code || !expected || state !== expected) return c.redirect('/?signin=failed');
     try {
-      const profile = await fetchProfile(c.env, code, redirectUri(c.req.url));
+      const profile = await fetchProfile(c.env, code, redirectUri(c));
       const user = await c.env.DB.prepare(
         `INSERT INTO users (id, google_sub, email, name, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (google_sub) DO UPDATE SET email = excluded.email, name = excluded.name

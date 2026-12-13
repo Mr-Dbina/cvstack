@@ -262,3 +262,10 @@ it('stays signed out when Google sign-in is cancelled, forged or refused', async
   const start = await laptop.call('/api/auth/google');
   await failed(`code=code&state=${new URL(start.headers.get('Location')!).searchParams.get('state')}`);
 });
+
+it('sends Google back to the site that proxies the API', async () => {
+  const laptop = await newDevice();
+  const start = await laptop.call('/api/auth/google', { headers: { 'X-Forwarded-Host': 'site.test' } });
+  const redirectUri = new URL(start.headers.get('Location')!).searchParams.get('redirect_uri');
+  expect(redirectUri).toBe('https://site.test/api/auth/google/callback');
+});
