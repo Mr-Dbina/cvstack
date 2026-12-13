@@ -1,4 +1,4 @@
-import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import type { D1Database, R2Bucket, RateLimit } from '@cloudflare/workers-types';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
@@ -17,6 +17,7 @@ export interface AppEnv {
   Bindings: {
     DB: D1Database;
     PHOTOS: R2Bucket;
+    EVENT_LIMIT: RateLimit;
     GOOGLE_CLIENT_ID: string;
     GOOGLE_CLIENT_SECRET: string;
     GROQ_API_KEY: string;
@@ -152,7 +153,7 @@ export const auth = new Hono<AppEnv>()
     const { id } = c.var.user;
     // The photos go first. If that fails, the account is still there and the user can try again.
     await deletePhotos(c.env, id);
-    // Sessions, CVs, cover letters and applications go with their user.
+    // Sessions, CVs, cover letters, applications and events go with their user.
     await c.env.DB.batch([
       c.env.DB.prepare('DELETE FROM ai_usage WHERE subject = ?').bind(`user:${id}`),
       c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),

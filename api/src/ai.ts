@@ -22,7 +22,7 @@ interface Task<T> {
 }
 
 /** Guests arrive through Vercel. Only a request with the shared secret may name the visitor's address. */
-function visitorIp(c: Context<AppEnv>) {
+export function visitorIp(c: Context<AppEnv>) {
   const secret = c.env.ORIGIN_SECRET;
   const sent = c.req.header('X-Origin-Secret');
   const trusted = secret && sent && timingSafeEqual(Buffer.from(sha256(sent)), Buffer.from(sha256(secret)));

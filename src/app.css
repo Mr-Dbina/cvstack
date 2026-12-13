@@ -302,6 +302,25 @@ input[type='color'] {
   padding-left: 20px;
 }
 
+.rating p {
+  flex: 1 1 180px;
+}
+
+.rating-stars {
+  display: flex;
+}
+
+/* Fills every star up to the one under the pointer or the focus. */
+.rating-stars button:is(:hover, :focus-visible),
+.rating-stars button:has(~ button:is(:hover, :focus-visible)) {
+  color: #fbbf24;
+}
+
+.rating-stars button:is(:hover, :focus-visible) svg,
+.rating-stars button:has(~ button:is(:hover, :focus-visible)) svg {
+  fill: currentColor;
+}
+
 /* App shell. Phones get tabs at the bottom, tablets a narrow sidebar, wide screens a full sidebar. */
 
 .shell {
@@ -850,99 +869,304 @@ ul.template-options {
   margin: 8px -12px -12px 0;
 }
 
-/* Applications board */
+/* Applications board. Phones show one column at a time, tablets three in a row, wide screens all six. */
 
 .board-page {
   max-width: 1440px;
 }
 
-.board {
-  position: relative; /* Keeps the sr-only labels inside the scroll area. */
+.board-head-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.board-summary {
+  display: flex;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  list-style: none;
+}
+
+.board-summary li + li::before {
+  content: '•';
+  margin: 0 8px;
+}
+
+[data-status] {
+  --state: #fb7185;
+}
+
+[data-status='applied'] {
+  --state: #60a5fa;
+}
+
+[data-status='interview'] {
+  --state: #fbbf24;
+}
+
+[data-status='offer'] {
+  --state: #22d3ee;
+}
+
+[data-status='rejected'] {
+  --state: #f87171;
+}
+
+[data-status='hired'] {
+  --state: #34d399;
+}
+
+.count {
+  flex: none;
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--state) 20%, transparent);
+  color: var(--state);
+  font-size: 13px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.status-tabs {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(min(80vw, 280px), 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.status-tabs button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.status-tabs button[aria-pressed='true'] {
+  border-color: var(--state);
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin: 0 -16px;
-  padding: 4px 16px 16px;
-  overflow-x: auto;
-  scroll-padding: 16px;
-  scroll-snap-type: x proximity;
 }
 
 .board-column {
   min-width: 0;
   min-height: 240px;
-  padding: 12px;
+  padding: 0 8px 8px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
-  scroll-snap-align: start;
 }
 
 .board-column-head {
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  color: var(--muted);
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px 8px;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.board-column-head svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: var(--state);
+  color: var(--state);
+}
+
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--state);
 }
 
 .board-column h2 {
-  font-size: 16px;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--text);
 }
 
 .board-column ul {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   list-style: none;
 }
 
 .application-card {
+  position: relative; /* Keeps the sr-only label inside the card. */
   min-width: 0;
-  padding: 12px;
+  padding: 10px 10px 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: #171c28;
   cursor: grab;
   overflow-wrap: anywhere;
 }
 
-.application-card h3 {
-  font-size: 16px;
-  font-weight: 700;
+.application-card:hover {
+  border-color: var(--control-line);
 }
 
-.application-detail {
-  display: block;
-  margin-top: 4px;
+.application-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.application-card p {
   font-size: 14px;
   color: var(--muted);
+}
+
+.application-card .application-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
 }
 
 a.application-detail {
   color: var(--highlight);
 }
 
-.application-notes {
+.application-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application-cv {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: rgb(96 165 250 / 0.18);
+  color: #93c5fd;
+  font-size: 12px;
+  line-height: 22px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application-cv:hover {
+  text-decoration: underline;
+}
+
+.application-card .application-notes {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 2;
   white-space: pre-wrap;
 }
 
 .application-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
-  align-items: end;
-  margin: 12px -8px 0 0;
+  margin: 2px -6px 0;
 }
 
-.application-actions .field {
-  flex: 1 0 130px;
-  margin-right: 8px;
+/* A select that shows only an icon. The select lies on top, so it gets the clicks. */
+.move-menu {
+  position: relative;
+}
+
+.move-menu select {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.move-menu:has(:focus-visible) {
+  outline: 2px solid var(--highlight);
+  outline-offset: -2px;
+}
+
+.quick-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.quick-add:hover {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.quick-add svg {
+  width: 18px;
+  height: 18px;
+}
+
+.board-column ul:not(:empty) + .quick-add {
+  margin-top: 8px;
+}
+
+@media (max-width: 767.98px) {
+  .board-column[data-active='false'] {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .status-tabs {
+    display: none;
+  }
+
+  .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .board {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .board-column {
+    min-height: calc(100dvh - 220px);
+  }
+
+  .application-actions .icon-button {
+    width: 36px;
+    min-height: 36px;
+  }
 }
 
 .dialog.application-dialog {
@@ -1265,10 +1489,6 @@ a.application-detail {
 }
 
 @media (min-width: 1024px) {
-  .board {
-    grid-auto-columns: minmax(196px, 1fr);
-  }
-
   .editor {
     padding: 0 32px 48px;
   }

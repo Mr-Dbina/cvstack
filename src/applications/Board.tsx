@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Heart, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { nextTime, type Cv } from '../cv/schema';
 import { safeHref } from '../cv/sections';
@@ -15,12 +15,12 @@ const formatDate = (date: string) => new Date(date).toLocaleDateString('en', { d
 
 const menuId = (id: string) => `move-${id}`;
 
-const blankApplication = (): Application => ({
+const blankApplication = (status: Status = 'favourites'): Application => ({
   id: crypto.randomUUID(),
   company: '',
   role: '',
   url: '',
-  status: 'favourites',
+  status,
   notes: '',
   cvId: '',
   appliedOn: '',
@@ -40,6 +40,8 @@ interface Props {
 
 export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
   const [editing, setEditing] = useState<Application | null>(null);
+  /** The one column that phones show. */
+  const [tab, setTab] = useState<Status>('favourites');
   const addButton = useRef<HTMLButtonElement>(null);
   const moved = useRef<{ id: string; status: Status } | null>(null);
 
@@ -53,21 +55,24 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
       .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 
   // A moved card is a new element in its new column, so its menu loses focus.
-  // A sync can change the list before the move is saved, so this waits for the new status.
+  // A sync can change the list before the move is saved, so this waits for the new status, and for its tab on phones.
   useEffect(() => {
     const target = moved.current;
-    if (!target || applications.find(({ id }) => id === target.id)?.status !== target.status) return;
+    if (!target || tab !== target.status) return;
+    if (applications.find(({ id }) => id === target.id)?.status !== target.status) return;
     document.getElementById(menuId(target.id))?.focus();
     moved.current = null;
-  }, [applications]);
+  }, [applications, tab]);
 
-  const save = (opened: Application, change: Partial<ApplicationFields>) => {
+  const save = async (opened: Application, change: Partial<ApplicationFields>) => {
     // A sync can bring a newer version while the form is open.
     const stored = applications.find(({ id }) => id === opened.id);
     const old = stored ?? opened;
     const next = { ...old, ...change, updatedAt: nextTime(old.updatedAt) };
     if (!stored || next.status !== old.status) next.position = (inColumn(next.status).at(-1)?.position ?? 0) + 1;
-    return onSave(next);
+    const saved = await onSave(next);
+    if (saved) setTab(next.status);
+    return saved;
   };
 
   const move = (application: Application, status: Status) => {
@@ -101,27 +106,26 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
           </p>
         )}
         {href ? (
-          <a className="application-detail" href={href} target="_blank" rel="noopener noreferrer">
+          <a className="application-detail application-link" href={href} target="_blank" rel="noopener noreferrer">
             {url}
           </a>
         ) : (
-          url && <p className="application-detail">{url}</p>
+          url && <p className="application-detail application-link">{url}</p>
         )}
         {cv && (
-          <a className="application-detail" href={`#/cvs/${cv.id}`}>
+          <a className="application-cv" href={`#/cvs/${cv.id}`}>
             CV: {cv.title}
           </a>
         )}
         {cvId && !cv && <p className="application-detail">The linked CV is no longer available</p>}
         {notes && <p className="application-detail application-notes">{notes}</p>}
         <div className="application-actions">
-          <div className="field">
-            <label htmlFor={menuId(id)}>
-              Move to…
-              <span className="sr-only">{` ${name}`}</span>
-            </label>
+          <div className="icon-button move-menu">
+            <ArrowLeftRight aria-hidden />
+            <label className="sr-only" htmlFor={menuId(id)}>{`Move to… ${name}`}</label>
             <select
               id={menuId(id)}
+              title="Move to…"
               value={status}
               onChange={(event) => {
                 const target = event.target.value as Status;
@@ -152,6 +156,8 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
     );
   };
 
+  const count = (...statuses: Status[]) => applications.filter(({ status }) => statuses.includes(status)).length;
+
   return (
     <main className="picker board-page">
       <div className="picker-head">
@@ -159,18 +165,46 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
           <h1>Your applications</h1>
           <p>{applications.length ? 'Move a card when something changes' : 'You have no applications yet'}</p>
         </div>
-        <button ref={addButton} type="button" className="button primary" onClick={() => setEditing(blankApplication())}>
-          <Plus aria-hidden /> Add application
-        </button>
+        <div className="board-head-side">
+          {applications.length > 0 && (
+            <ul className="board-summary" aria-label="Summary">
+              <li>Total: {applications.length}</li>
+              <li>Active: {count('applied', 'interview', 'offer')}</li>
+              <li>Interviews: {count('interview')}</li>
+            </ul>
+          )}
+          <button
+            ref={addButton}
+            type="button"
+            className="button primary"
+            onClick={() => setEditing(blankApplication())}
+          >
+            <Plus aria-hidden /> Add application
+          </button>
+        </div>
       </div>
-      {/* Focusable, so the keyboard can scroll it. */}
-      <div className="board" role="group" aria-label="Applications board" tabIndex={0}>
+      <div className="status-tabs" role="group" aria-label="Columns">
+        {STATUSES.map((status) => (
+          <button
+            key={status}
+            type="button"
+            data-status={status}
+            aria-pressed={tab === status}
+            onClick={() => setTab(status)}
+          >
+            {STATUS_LABELS[status]} <span className="count">{count(status)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="board" role="group" aria-label="Applications board">
         {STATUSES.map((status) => {
           const cards = inColumn(status);
           return (
             <section
               key={status}
               className="board-column"
+              data-status={status}
+              data-active={tab === status}
               aria-labelledby={`column-${status}`}
               onDragOver={(event) => {
                 if (event.dataTransfer.types.includes(DRAG_TYPE)) event.preventDefault();
@@ -183,10 +217,19 @@ export function Board({ applications, cvs, onSave, onDelete, adding }: Props) {
               }}
             >
               <div className="board-column-head">
+                {status === 'favourites' ? <Heart aria-hidden /> : <span className="status-dot" />}
                 <h2 id={`column-${status}`}>{STATUS_LABELS[status]}</h2>
-                <span>{cards.length}</span>
+                <span className="count">{cards.length}</span>
               </div>
               <ul>{cards.map(card)}</ul>
+              <button
+                type="button"
+                className="quick-add"
+                aria-label={`Add to ${STATUS_LABELS[status]}`}
+                onClick={() => setEditing(blankApplication(status))}
+              >
+                <Plus aria-hidden />
+              </button>
             </section>
           );
         })}

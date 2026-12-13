@@ -72,14 +72,14 @@ it('shows the account and explains a failed sync until it works again', async ()
   expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/api/auth/google');
 });
 
-it('puts the link before the name, and never fills in one from the other', async () => {
+it('puts the name before the link, and never fills in one from the other', async () => {
   await openApp('#/cvs/one');
   await screen.findByRole('heading', { level: 1, name: 'Web CV' });
   click('Add link');
   const link = within(screen.getByRole('group', { name: 'link 2' }));
-  const [url, name] = link.getAllByRole<HTMLInputElement>('textbox');
-  expect([url!.placeholder, name!.placeholder]).toEqual(['https://facebook.com/yourprofile', 'Facebook']);
-  expect([link.getByLabelText('Link'), link.getByLabelText('Name')]).toEqual([url, name]);
+  const [name, url] = link.getAllByRole<HTMLInputElement>('textbox');
+  expect([name!.placeholder, url!.placeholder]).toEqual(['Facebook', 'https://facebook.com/yourprofile']);
+  expect([link.getByLabelText('Name'), link.getByLabelText('Link')]).toEqual([name, url]);
   expect(screen.queryByText(/fills itself in/)).toBeNull();
 
   fireEvent.change(url!, { target: { value: 'https://github.com/ana' } });
@@ -87,6 +87,8 @@ it('puts the link before the name, and never fills in one from the other', async
   fireEvent.change(name!, { target: { value: 'Code' } });
   fireEvent.change(url!, { target: { value: 'https://facebook.com/ana' } });
   expect([url!.value, name!.value]).toEqual(['https://facebook.com/ana', 'Code']);
+  const shown = await screen.findByRole('link', { name: 'Code: https://facebook.com/ana' });
+  expect(shown.getAttribute('href')).toBe('https://facebook.com/ana');
 });
 
 it('deletes the account only after a confirmation, and clears the device', async () => {

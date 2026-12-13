@@ -14,6 +14,7 @@ import {
   type Extraction,
 } from './cv/interview';
 import type { Cv } from './cv/schema';
+import { track } from './events';
 import { Preview } from './templates/Preview';
 
 /** Seconds. A longer wait gets no "Try again", only the form. */
@@ -120,7 +121,14 @@ export function Interview({ draft, onChange, onFinish, onDiscard }: Props) {
             </a>
           </p>
           <div className="actions">
-            <button type="button" className="button primary" onClick={() => onChange({ ...draft, consented: true })}>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => {
+                onChange({ ...draft, consented: true });
+                track({ name: 'interview_started' });
+              }}
+            >
               I agree, start
             </button>
             <button type="button" className="button" onClick={toForm}>
@@ -141,7 +149,15 @@ export function Interview({ draft, onChange, onFinish, onDiscard }: Props) {
           <h2>Check your CV</h2>
           <p>AI sorted some of your answers, so check that every fact is right. You can change anything in the editor.</p>
           {missing.length > 0 && <p className="hint">Still empty: {missing.map((key) => STEP_NAMES[key]).join(', ')}</p>}
-          <button type="button" className="button primary" autoFocus onClick={() => onFinish(cv)}>
+          <button
+            type="button"
+            className="button primary"
+            autoFocus
+            onClick={() => {
+              onFinish(cv);
+              track({ name: 'interview_completed' });
+            }}
+          >
             Confirm & Open in Editor
           </button>
           <Preview cv={cv} />

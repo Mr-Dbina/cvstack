@@ -53,8 +53,8 @@ const LISTS: ListSpec[] = [
     title: 'Links',
     noun: 'link',
     fields: [
-      { name: 'url', label: 'Link', placeholder: 'https://facebook.com/yourprofile' },
       { name: 'label', label: 'Name', placeholder: 'Facebook' },
+      { name: 'url', label: 'Link', placeholder: 'https://facebook.com/yourprofile' },
     ],
   },
   {

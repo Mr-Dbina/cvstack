@@ -13,6 +13,14 @@ vi.mock('../templates/CvPdf', () => ({ registerPdfFonts: () => {}, renderPdf }))
 let signedIn = false;
 let sent: { method: string; path: string; body: any }[] = [];
 let answer: () => Response | Promise<Response>;
+const memoryStorage = () => {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
+  };
+};
 const cv: Cv = { ...sampleCv('centered'), title: 'Web CV' };
 
 const openApp = async () => {
@@ -105,6 +113,34 @@ it.each([
   click('Export PDF');
   await waitFor(() => expect(links).toEqual(['Mariel Santos Cover Letter Harbor.pdf']));
   expect(renderPdf).toHaveBeenLastCalledWith(expect.objectContaining({ id: cv.id }), body().value);
+  vi.restoreAllMocks();
+});
+
+it('asks for a rating after an export, only once', async () => {
+  vi.stubGlobal('localStorage', memoryStorage());
+  signedIn = true;
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  URL.createObjectURL = () => 'blob:x';
+  URL.revokeObjectURL = () => {};
+  const events = () => sent.filter(({ path }) => path === '/api/events').map((event) => event.body);
+  const exportCv = async () => {
+    location.hash = `#/cvs/${cv.id}`;
+    await openApp();
+    expect(screen.queryByRole('region', { name: 'Rating' })).toBeNull();
+    const before = events().length;
+    click('Export PDF');
+    await waitFor(() => expect(events().slice(before)).toEqual([{ name: 'cv_exported' }]));
+  };
+
+  await exportCv();
+  click('4 stars');
+  expect(events().at(-1)).toEqual({ name: 'rating_submitted', rating: 4 });
+  expect(screen.getByText('Thanks for your rating.')).toBeTruthy();
+  click('Close rating');
+  expect(screen.queryByRole('region', { name: 'Rating' })).toBeNull();
+
+  await exportCv();
+  expect(screen.queryByRole('region', { name: 'Rating' })).toBeNull();
   vi.restoreAllMocks();
 });
 

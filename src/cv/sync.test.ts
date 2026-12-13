@@ -99,7 +99,7 @@ const photoKeys = async () => (await env.PHOTOS.list()).objects.map(({ key }) =>
 beforeAll(async () => {
   platform = await getPlatformProxy<AppEnv['Bindings']>({ persist: false });
   env = { ...platform.env, GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' };
-  const sql = ['0001_accounts_and_cvs', '0002_ai_usage', '0003_applications', '0004_cover_letters']
+  const sql = ['0001_accounts_and_cvs', '0002_ai_usage', '0003_applications', '0004_cover_letters', '0005_events']
     .map((name) => readFileSync(`api/migrations/${name}.sql`, 'utf8').replace(/--.*/g, ''))
     .join('');
   await env.DB.batch(sql.split(';').filter((part) => part.trim()).map((part) => env.DB.prepare(part)));
@@ -586,4 +586,30 @@ it('keeps the account and the device when the deletion fails', async () => {
   expect(await laptop.deleteAccount()).toMatch(/Sign in again/);
   expect(await users()).toBe(1);
   expect(await laptop.cvs()).toEqual([cv]);
+});
+
+it('counts events of guests and users, and deletes them with the account', async () => {
+  await env.DB.exec('DELETE FROM events');
+  const laptop = await newDevice();
+  const post = (body: unknown) => laptop.call('/api/events', { method: 'POST', body: JSON.stringify(body) });
+  const rows = async () => (await env.DB.prepare('SELECT name, rating, user_id FROM events ORDER BY id').all()).results;
+
+  expect((await post({ name: 'cv_started' })).status).toBe(204);
+  for (const bad of [{ name: 'other' }, { name: 'rating_submitted' }, { name: 'rating_submitted', rating: 6 }, null]) {
+    expect((await post(bad)).status).toBe(400);
+  }
+  await laptop.signIn('ana');
+  await laptop.sync();
+  expect((await post({ name: 'rating_submitted', rating: 4 })).status).toBe(204);
+  const guest = { name: 'cv_started', rating: null, user_id: null };
+  expect(await rows()).toEqual([guest, { name: 'rating_submitted', rating: 4, user_id: (await laptop.account())!.id }]);
+
+  expect(await laptop.deleteAccount()).toBeNull();
+  expect(await rows()).toEqual([guest]);
+
+  const { EVENT_LIMIT } = env;
+  env.EVENT_LIMIT = { limit: async () => ({ success: false }) };
+  expect((await post({ name: 'cv_started' })).status).toBe(429);
+  env.EVENT_LIMIT = EVENT_LIMIT;
+  expect(await rows()).toEqual([guest]);
 });

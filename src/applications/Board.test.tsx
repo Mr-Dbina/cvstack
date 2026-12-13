@@ -204,3 +204,25 @@ it('sends a moved card to the account', async () => {
   await waitFor(() => expect(sent.at(-1)?.body?.status).toBe('hired'), { timeout: 10_000 });
   expect(sent.at(-1)).toMatchObject({ method: 'PUT', path: expect.stringMatching(/^\/api\/applications\//) });
 });
+
+it('adds a card from a column, and counts it', async () => {
+  await openApp();
+  click('Add to Interview');
+  expect(screen.getByLabelText<HTMLSelectElement>('Status').value).toBe('interview');
+  type('Job title', 'Web Intern');
+  type('Company', 'Bayview');
+  click('Save');
+  await cardIn('Interview', 'Web Intern');
+  expect(screen.getByRole('list', { name: 'Summary' }).textContent).toBe('Total: 1Active: 1Interviews: 1');
+});
+
+it('shows the tab of a card after it moves', async () => {
+  await openApp();
+  const tab = (name: RegExp) => within(screen.getByRole('group', { name: 'Columns' })).getByRole('button', { name });
+  expect(tab(/Favourites/).getAttribute('aria-pressed')).toBe('true');
+  await addCard('Web Intern');
+  type('Move to… Web Intern at Bayview', 'offer');
+  await waitFor(() => expect(tab(/Offer 1/).getAttribute('aria-pressed')).toBe('true'));
+  expect(column('Offer').dataset.active).toBe('true');
+  expect(column('Favourites').dataset.active).toBe('false');
+});

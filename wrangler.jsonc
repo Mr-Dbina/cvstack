@@ -18,5 +18,7 @@
       "migrations_dir": "api/migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "cvstack-photos" }]
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "cvstack-photos" }],
+  // Events for each address in 60 seconds. A whole campus can share one address.
+  "ratelimits": [{ "name": "EVENT_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }]
 }

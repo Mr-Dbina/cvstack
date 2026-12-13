@@ -9,6 +9,7 @@ import { deleteCv, deleteItem, loadCvs, loadItems, saveCv, saveItem, type Accoun
 import { deleteAccount, signOut, syncItems } from './cv/sync';
 import { Dashboard } from './Dashboard';
 import { Editor } from './editor/Editor';
+import { track } from './events';
 import { Interview } from './Interview';
 import { LetterEditor } from './letters/LetterEditor';
 import { LetterList } from './letters/LetterList';
@@ -296,7 +297,14 @@ export function App() {
     if (route === 'new') {
       // A CV that is already in the list can have newer edits, so its old draft must not replace it.
       if (!draft || cvs.some(({ id }) => id === draft.cv.id)) {
-        return <TemplatePicker onPick={(templateId) => changeDraft(newDraft(templateId))} />;
+        return (
+          <TemplatePicker
+            onPick={(templateId) => {
+              changeDraft(newDraft(templateId));
+              track({ name: 'cv_started' });
+            }}
+          />
+        );
       }
       return (
         <Interview

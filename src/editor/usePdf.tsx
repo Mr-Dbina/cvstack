@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Cv } from '../cv/schema';
 import { unsupportedCharacters } from '../cv/sections';
+import { track } from '../events';
+import { RatingPrompt } from './RatingPrompt';
 
 let fontsRegistered = false;
 
@@ -26,6 +28,7 @@ function download(blob: Blob, name: string) {
 export function usePdf(cv: Cv, fileName: string, letter?: string) {
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
+  const [exported, setExported] = useState(false);
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   useEffect(() => {
@@ -48,18 +51,20 @@ export function usePdf(cv: Cv, fileName: string, letter?: string) {
       const { blob } = await renderPdf(cv, letter);
       download(blob, fileName);
       setExporting('idle');
+      setExported(true);
+      track({ name: letter === undefined ? 'cv_exported' : 'letter_exported' });
     } catch {
       setExporting('failed');
     }
   };
 
-  return { pageCount, fit, exporting, exportPdf };
+  return { pageCount, fit, exporting, exported, exportPdf };
 }
 
 type Pdf = ReturnType<typeof usePdf>;
 
 /** `content` is everything the PDF prints. */
-export function PdfNotices({ pdf: { exporting, exportPdf }, content }: { pdf: Pdf; content: unknown }) {
+export function PdfNotices({ pdf: { exporting, exported, exportPdf }, content }: { pdf: Pdf; content: unknown }) {
   const unsupported = unsupportedCharacters(content);
   return (
     <>
@@ -71,6 +76,7 @@ export function PdfNotices({ pdf: { exporting, exportPdf }, content }: { pdf: Pd
           </button>
         </div>
       )}
+      {exported && <RatingPrompt />}
       {unsupported.length > 0 && (
         <div className="notice" role="status">
           <p>The PDF cannot print these characters, so replace them: {unsupported.slice(0, 10).join(' ')}</p>
