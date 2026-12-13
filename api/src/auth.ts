@@ -19,6 +19,11 @@ export interface AppEnv {
     PHOTOS: R2Bucket;
     GOOGLE_CLIENT_ID: string;
     GOOGLE_CLIENT_SECRET: string;
+    GROQ_API_KEY: string;
+    GROQ_MODEL: string;
+    IP_HASH_SECRET: string;
+    /** Only set in production, where Vercel sends it with every API request. */
+    ORIGIN_SECRET?: string;
   };
   Variables: { user: User };
 }
@@ -34,16 +39,19 @@ export const sha256 = (value: string | Uint8Array) => createHash('sha256').updat
 const tokenResponse = z.object({ id_token: z.string() });
 const profileSchema = z.object({ sub: z.string().min(1), email: z.string(), name: z.string().default('') });
 
-export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
+export async function findUser(c: Context<AppEnv>) {
   const token = getCookie(c, SESSION_COOKIE, 'host');
-  const user =
-    token &&
-    (await c.env.DB.prepare(
-      `SELECT users.id, email, name FROM sessions JOIN users ON users.id = user_id
-       WHERE token_hash = ? AND expires_at > ?`,
-    )
-      .bind(sha256(token), Date.now())
-      .first<User>());
+  if (!token) return null;
+  return c.env.DB.prepare(
+    `SELECT users.id, email, name FROM sessions JOIN users ON users.id = user_id
+     WHERE token_hash = ? AND expires_at > ?`,
+  )
+    .bind(sha256(token), Date.now())
+    .first<User>();
+}
+
+export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
+  const user = await findUser(c);
   if (!user) return c.json({ error: 'Sign in first' }, 401);
   c.set('user', user);
   await next();

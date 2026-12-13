@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccountBar, type SyncState } from './AccountBar';
 import { CvList } from './CvList';
-import { emptyCv, type Cv } from './cv/schema';
+import { loadDraft, newDraft, storeDraft, type Draft } from './cv/interview';
+import { nextTime, type Cv } from './cv/schema';
 import { deleteCv, loadCvs, saveCv, type Account } from './cv/storage';
 import { signOut, syncCvs } from './cv/sync';
 import { Editor } from './editor/Editor';
+import { Interview } from './Interview';
 import { TemplatePicker } from './TemplatePicker';
 
 export type SaveState = 'saved' | 'saving' | 'failed';
@@ -26,6 +28,7 @@ export function App() {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   /** The newest version of each CV that is not written yet. */
   const unsaved = useRef(new Map<string, Cv>());
+  const [draft, setDraft] = useState(loadDraft);
   const [account, setAccount] = useState<Account | null>(null);
   const [syncState, setSyncState] = useState<SyncState>('guest');
   /** Counts changes to the CVs, so a reload can tell that its result is old. */
@@ -109,6 +112,12 @@ export function App() {
     window.scrollTo(0, 0);
   }, [hash]);
 
+  const changeDraft = (next: Draft | null) => {
+    setDraft(next);
+    storeDraft(next);
+  };
+
+  /** Resolves to false when the browser could not save the CV. */
   const write = async (cv: Cv) => {
     unsaved.current.set(cv.id, cv);
     try {
@@ -117,8 +126,10 @@ export function App() {
       if (unsaved.current.get(cv.id) === cv) unsaved.current.delete(cv.id);
       if (unsaved.current.size === 0) setSaveState('saved');
       syncSoon();
+      return true;
     } catch {
       setSaveState('failed');
+      return false;
     }
   };
 
@@ -126,7 +137,7 @@ export function App() {
     changes.current++;
     setCvs((all) => [cv, ...(all ?? []).filter(({ id }) => id !== cv.id)]);
     setSaveState((state) => (state === 'failed' ? state : 'saving'));
-    void write(cv);
+    return write(cv);
   };
 
   const retry = async () => {
@@ -160,6 +171,7 @@ export function App() {
       window.alert('You are still signed in. Check your connection and try again.');
       return;
     }
+    changeDraft(null); // The next person on this device must not see the answers.
     await reload();
     setSyncState('guest');
   };
@@ -171,13 +183,19 @@ export function App() {
 
   if (open) return <Editor key={open.id} cv={open} onChange={save} saveState={saveState} onRetrySave={retry} />;
   if (route === 'new') {
+    // A CV that is already in the list can have newer edits, so its old draft must not replace it.
+    if (!draft || cvs.some(({ id }) => id === draft.cv.id)) {
+      return <TemplatePicker onPick={(templateId) => changeDraft(newDraft(templateId))} />;
+    }
     return (
-      <TemplatePicker
-        onPick={(templateId) => {
-          const cv = emptyCv(templateId);
-          save(cv);
-          location.replace(`#/cvs/${cv.id}`); // Back goes to the list, not to the picker.
+      <Interview
+        draft={draft}
+        onChange={changeDraft}
+        onFinish={(cv) => {
+          void save({ ...cv, updatedAt: nextTime(cv.updatedAt) }).then((saved) => saved && changeDraft(null));
+          location.replace(`#/cvs/${cv.id}`); // Back goes to the list, not to the interview.
         }}
+        onDiscard={() => changeDraft(null)}
       />
     );
   }
